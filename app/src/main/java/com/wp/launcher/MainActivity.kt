@@ -1,0 +1,143 @@
+package com.wp.launcher
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import com.wp.launcher.ui.home.AppListScreen
+import com.wp.launcher.ui.home.LauncherViewModel
+import com.wp.launcher.ui.home.StartScreen
+import com.wp.launcher.ui.theme.BackgroundStyle
+import com.wp.launcher.ui.theme.LocalMetroPalette
+import com.wp.launcher.ui.theme.MetroTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class MainActivity : ComponentActivity() {
+    private val viewModel: LauncherViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            val uiState by viewModel.uiState.collectAsState()
+            MetroTheme(appearance = uiState.appearance) {
+                LauncherRoot(
+                    viewModel = viewModel,
+                    wallpaperUri = uiState.appearance.wallpaperUri,
+                    backgroundStyle = uiState.appearance.backgroundStyle
+                )
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.refreshAll()
+    }
+}
+
+@Composable
+private fun LauncherRoot(
+    viewModel: LauncherViewModel,
+    wallpaperUri: String?,
+    backgroundStyle: BackgroundStyle
+) {
+    val uiState by viewModel.uiState.collectAsState()
+    val palette = LocalMetroPalette.current
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { 2 })
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+
+    val wallpaperBitmap by produceState<Bitmap?>(initialValue = null, wallpaperUri, backgroundStyle) {
+        value = if (backgroundStyle == BackgroundStyle.WALLPAPER && !wallpaperUri.isNullOrBlank()) {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(Uri.parse(wallpaperUri))?.use { stream ->
+                        BitmapFactory.decodeStream(stream)
+                    }
+                }.getOrNull()
+            }
+        } else {
+            null
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(palette.background)
+    ) {
+        if (wallpaperBitmap != null) {
+            Image(
+                bitmap = wallpaperBitmap!!.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(palette.background.copy(alpha = 0.35f))
+            )
+        }
+
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier
+                .fillMaxSize()
+                .safeDrawingPadding()
+        ) { page ->
+            if (page == 0) {
+                StartScreen(
+                    uiState = uiState,
+                    onTileClick = viewModel::launchTile,
+                    onTileLongClick = { tile -> viewModel.startEditing(tile.id) },
+                    onCycleSize = viewModel::cycleTileSize,
+                    onMoveTile = viewModel::moveTile,
+                    onUnpinTile = viewModel::unpinTile,
+                    onClearEditing = { viewModel.startEditing(null) },
+                    onGoToAppList = {
+                        scope.launch { pagerState.animateScrollToPage(1) }
+                    }
+                )
+            } else {
+                AppListScreen(
+                    uiState = uiState,
+                    onQueryChange = viewModel::setSearchQuery,
+                    onLaunchApp = viewModel::launchApp,
+                    onPinApp = { app ->
+                        viewModel.pinApp(app)
+                        scope.launch { pagerState.animateScrollToPage(0) }
+                    },
+                    onOpenAppInfo = viewModel::openAppInfo,
+                    onUninstallApp = viewModel::uninstallApp,
+                    onBackToStart = {
+                        scope.launch { pagerState.animateScrollToPage(0) }
+                    }
+                )
+            }
+        }
+    }
+}
