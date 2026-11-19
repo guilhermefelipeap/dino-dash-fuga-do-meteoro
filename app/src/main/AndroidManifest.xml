@@ -38,6 +38,14 @@
             android:name=".ui.phone.PhonePeopleActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".ui.settings.MetroSettingsActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.clockweather.ClockWeatherActivity"
+            android:exported="false" />
+
         <service
             android:name=".service.MetroNotificationListenerService"
             android:exported="true"
