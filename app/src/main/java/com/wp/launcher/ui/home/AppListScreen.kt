@@ -214,20 +214,22 @@ fun AppListScreen(
                                         contextApp = null
                                     }
                                 )
-                                DropdownMenuItem(
-                                    text = { Text("Informações do App") },
-                                    onClick = {
-                                        onOpenAppInfo(app)
-                                        contextApp = null
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Desinstalar") },
-                                    onClick = {
-                                        onUninstallApp(app)
-                                        contextApp = null
-                                    }
-                                )
+                                if (!app.isSystemIntegrated) {
+                                    DropdownMenuItem(
+                                        text = { Text("Informações do App") },
+                                        onClick = {
+                                            onOpenAppInfo(app)
+                                            contextApp = null
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Desinstalar") },
+                                        onClick = {
+                                            onUninstallApp(app)
+                                            contextApp = null
+                                        }
+                                    )
+                                }
                             }
                         }
                     }

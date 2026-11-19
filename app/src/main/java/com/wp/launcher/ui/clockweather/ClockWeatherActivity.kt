@@ -7,6 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +24,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -43,9 +46,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wp.launcher.data.ClockStatusProvider
 import com.wp.launcher.data.LauncherPreferencesRepository
-import com.wp.launcher.data.WeatherForecast
 import com.wp.launcher.data.WeatherRepository
 import com.wp.launcher.data.launcherDataStore
+import com.wp.launcher.data.presetWeatherLocations
 import com.wp.launcher.ui.theme.LocalMetroPalette
 import com.wp.launcher.ui.theme.MetroAppearance
 import com.wp.launcher.ui.theme.MetroTheme
@@ -66,6 +69,7 @@ class ClockWeatherActivity : ComponentActivity() {
             val appearance by repo.appearanceFlow.collectAsState(initial = MetroAppearance())
             MetroTheme(appearance = appearance) {
                 ClockWeatherScreen(
+                    prefsRepo = repo,
                     initialTab = initialTab,
                     onBack = { finish() }
                 )
@@ -76,6 +80,7 @@ class ClockWeatherActivity : ComponentActivity() {
 
 @Composable
 private fun ClockWeatherScreen(
+    prefsRepo: LauncherPreferencesRepository,
     initialTab: Int,
     onBack: () -> Unit
 ) {
@@ -87,10 +92,13 @@ private fun ClockWeatherScreen(
     val scope = rememberCoroutineScope()
     val tabs = listOf("relógio", "clima")
 
+    val selectedLocation by prefsRepo.weatherLocationFlow.collectAsState(initial = presetWeatherLocations.first())
+    val cachedForecast by prefsRepo.cachedWeatherFlow.collectAsState(initial = null)
+
     var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
     var nextAlarm by remember { mutableStateOf(clockProvider.getNextAlarmFormatted()) }
-    var forecast by remember { mutableStateOf<WeatherForecast?>(null) }
     var weatherError by remember { mutableStateOf(false) }
+    var showCityMenu by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -100,15 +108,17 @@ private fun ClockWeatherScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
-        weatherRepo.fetchWeather()
-            .onSuccess {
-                forecast = it
-                weatherError = false
-            }
-            .onFailure {
-                weatherError = true
-            }
+    LaunchedEffect(selectedLocation) {
+        weatherRepo.fetchWeather(
+            latitude = selectedLocation.latitude,
+            longitude = selectedLocation.longitude,
+            cityName = selectedLocation.cityName
+        ).onSuccess {
+            weatherError = false
+            prefsRepo.saveCachedWeather(it)
+        }.onFailure {
+            weatherError = true
+        }
     }
 
     Column(
@@ -188,7 +198,32 @@ private fun ClockWeatherScreen(
                         .fillMaxSize()
                         .padding(top = 16.dp)
                 ) {
-                    val current = forecast
+                    Box {
+                        Text(
+                            text = "${selectedLocation.cityName} (trocar cidade)",
+                            color = palette.accent,
+                            fontSize = 16.sp,
+                            modifier = Modifier
+                                .clickable { showCityMenu = true }
+                                .padding(bottom = 8.dp)
+                        )
+                        DropdownMenu(
+                            expanded = showCityMenu,
+                            onDismissRequest = { showCityMenu = false }
+                        ) {
+                            presetWeatherLocations.forEach { loc ->
+                                DropdownMenuItem(
+                                    text = { Text(loc.cityName) },
+                                    onClick = {
+                                        showCityMenu = false
+                                        scope.launch { prefsRepo.saveWeatherLocation(loc) }
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    val current = cachedForecast
                     if (current == null) {
                         Text(
                             text = if (weatherError) "Sem conexão para atualizar o clima." else "Carregando previsão...",
@@ -196,7 +231,6 @@ private fun ClockWeatherScreen(
                             fontSize = 18.sp
                         )
                     } else {
-                        Text(current.cityName, color = palette.secondaryText, fontSize = 18.sp)
                         Text(
                             text = "${current.currentTempC.toInt()}°C",
                             color = palette.onBackground,

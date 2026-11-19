@@ -27,4 +27,17 @@ class PhoneDialFormatterTest {
         )
         assertEquals(1, filterContacts(contacts, "   ").size)
     }
+
+    @Test
+    fun `indexContacts groups accented names under normalized A-Z headers and digits under hash`() {
+        val contacts = listOf(
+            ContactItem(id = "1", name = "Álvaro", phoneNumber = "111"),
+            ContactItem(id = "2", name = "Amanda", phoneNumber = "222"),
+            ContactItem(id = "3", name = "99 Táxi", phoneNumber = "333")
+        )
+
+        val sections = indexContacts(contacts, "")
+        assertEquals(listOf("#", "A"), sections.map { it.header })
+        assertEquals(listOf("Álvaro", "Amanda"), sections[1].items.map { it.name })
+    }
 }

@@ -8,6 +8,27 @@ import kotlinx.serialization.json.Json
 import java.net.HttpURLConnection
 import java.net.URL
 
+@Serializable
+data class WeatherLocation(
+    val cityName: String,
+    val latitude: Double,
+    val longitude: Double
+)
+
+val presetWeatherLocations = listOf(
+    WeatherLocation("São Paulo", -23.5505, -46.6333),
+    WeatherLocation("Rio de Janeiro", -22.9068, -43.1729),
+    WeatherLocation("Belo Horizonte", -19.9167, -43.9345),
+    WeatherLocation("Brasília", -15.7975, -47.8919),
+    WeatherLocation("Curitiba", -25.4284, -49.2733),
+    WeatherLocation("Porto Alegre", -30.0346, -51.2177),
+    WeatherLocation("Salvador", -12.9714, -38.5014),
+    WeatherLocation("Recife", -8.0476, -34.8770),
+    WeatherLocation("Fortaleza", -3.7319, -38.5267),
+    WeatherLocation("Manaus", -3.1190, -60.0217)
+)
+
+@Serializable
 data class DailyForecast(
     val dateIso: String,
     val minTempC: Double,
@@ -15,6 +36,7 @@ data class DailyForecast(
     val conditionLabel: String
 )
 
+@Serializable
 data class WeatherForecast(
     val cityName: String,
     val currentTempC: Double,
@@ -42,10 +64,13 @@ private data class DailyBlock(
     @SerialName("weather_code") val weatherCodes: List<Int>
 )
 
-class WeatherRepository {
+class WeatherRepository(
+    private val httpGet: (String) -> String = ::defaultHttpGet,
+    initialCache: WeatherForecast? = null
+) {
     private val json = Json { ignoreUnknownKeys = true }
     @Volatile
-    private var cachedForecast: WeatherForecast? = null
+    private var cachedForecast: WeatherForecast? = initialCache
 
     suspend fun fetchWeather(
         latitude: Double = -23.5505,
@@ -58,18 +83,8 @@ class WeatherRepository {
                 "&current=temperature_2m,weather_code" +
                 "&daily=weather_code,temperature_2m_max,temperature_2m_min" +
                 "&timezone=auto"
-            val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 8000
-                readTimeout = 8000
-                requestMethod = "GET"
-            }
-            conn.useDisconnect {
-                if (conn.responseCode !in 200..299) {
-                    error("HTTP ${conn.responseCode}")
-                }
-                val body = conn.inputStream.bufferedReader().use { it.readText() }
-                parseOpenMeteoJson(body, cityName)
-            }
+            val body = httpGet(endpoint)
+            parseOpenMeteoJson(body, cityName)
         }
         result.onSuccess { cachedForecast = it }
         if (result.isFailure && cachedForecast != null) {
@@ -118,12 +133,20 @@ class WeatherRepository {
         95, 96, 99 -> "Tempestade"
         else -> "Variável"
     }
+}
 
-    private inline fun <T> HttpURLConnection.useDisconnect(block: () -> T): T {
-        return try {
-            block()
-        } finally {
-            disconnect()
+private fun defaultHttpGet(endpoint: String): String {
+    val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+        connectTimeout = 8000
+        readTimeout = 8000
+        requestMethod = "GET"
+    }
+    return try {
+        if (conn.responseCode !in 200..299) {
+            error("HTTP ${conn.responseCode}")
         }
+        conn.inputStream.bufferedReader().use { it.readText() }
+    } finally {
+        conn.disconnect()
     }
 }

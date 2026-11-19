@@ -178,24 +178,56 @@ fun LiveTileCard(
         }
 
         if (isEditing) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.TopCenter)
-                    .background(Color.Black.copy(alpha = 0.65f)),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                IconButton(onClick = onCycleSize, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Default.AspectRatio, contentDescription = "Tamanho", tint = Color.White, modifier = Modifier.size(16.dp))
+            if (tile.size == TileSize.SMALL) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.65f)),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        IconButton(onClick = onCycleSize, modifier = Modifier.size(24.dp)) {
+                            Icon(Icons.Default.AspectRatio, contentDescription = "Tamanho", tint = Color.White, modifier = Modifier.size(14.dp))
+                        }
+                        IconButton(onClick = onUnpin, modifier = Modifier.size(24.dp)) {
+                            Icon(Icons.Default.Close, contentDescription = "Desafixar", tint = Color.White, modifier = Modifier.size(14.dp))
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        IconButton(onClick = onMoveUp, modifier = Modifier.size(24.dp)) {
+                            Icon(Icons.Default.ArrowUpward, contentDescription = "Subir", tint = Color.White, modifier = Modifier.size(14.dp))
+                        }
+                        IconButton(onClick = onMoveDown, modifier = Modifier.size(24.dp)) {
+                            Icon(Icons.Default.ArrowDownward, contentDescription = "Descer", tint = Color.White, modifier = Modifier.size(14.dp))
+                        }
+                    }
                 }
-                IconButton(onClick = onMoveUp, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Default.ArrowUpward, contentDescription = "Subir", tint = Color.White, modifier = Modifier.size(16.dp))
-                }
-                IconButton(onClick = onMoveDown, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Default.ArrowDownward, contentDescription = "Descer", tint = Color.White, modifier = Modifier.size(16.dp))
-                }
-                IconButton(onClick = onUnpin, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Default.Close, contentDescription = "Desafixar", tint = Color.White, modifier = Modifier.size(16.dp))
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter)
+                        .background(Color.Black.copy(alpha = 0.65f)),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    IconButton(onClick = onCycleSize, modifier = Modifier.size(28.dp)) {
+                        Icon(Icons.Default.AspectRatio, contentDescription = "Tamanho", tint = Color.White, modifier = Modifier.size(16.dp))
+                    }
+                    IconButton(onClick = onMoveUp, modifier = Modifier.size(28.dp)) {
+                        Icon(Icons.Default.ArrowUpward, contentDescription = "Subir", tint = Color.White, modifier = Modifier.size(16.dp))
+                    }
+                    IconButton(onClick = onMoveDown, modifier = Modifier.size(28.dp)) {
+                        Icon(Icons.Default.ArrowDownward, contentDescription = "Descer", tint = Color.White, modifier = Modifier.size(16.dp))
+                    }
+                    IconButton(onClick = onUnpin, modifier = Modifier.size(28.dp)) {
+                        Icon(Icons.Default.Close, contentDescription = "Desafixar", tint = Color.White, modifier = Modifier.size(16.dp))
+                    }
                 }
             }
         }

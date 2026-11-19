@@ -13,6 +13,7 @@ import com.wp.launcher.data.TileNotificationState
 import com.wp.launcher.data.WeatherForecast
 import com.wp.launcher.data.WeatherRepository
 import com.wp.launcher.data.launcherDataStore
+import com.wp.launcher.data.tileKindForBuiltInEntry
 import com.wp.launcher.domain.AppIndexer
 import com.wp.launcher.domain.IndexedAppSection
 import com.wp.launcher.domain.TileGridPacker
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -54,10 +56,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     private val dynamicDataFlow = combine(
         NotificationStore.states,
+        prefsRepo.cachedWeatherFlow,
         weather,
         nextAlarm
-    ) { notifications, weatherForecast, alarm ->
-        Triple(notifications, weatherForecast, alarm)
+    ) { notifications, cachedForecast, liveForecast, alarm ->
+        Triple(notifications, liveForecast ?: cachedForecast, alarm)
     }
 
     private val appListFlow = combine(rawApps, searchQuery) { apps, query ->
@@ -97,8 +100,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             nextAlarm.value = clockProvider.getNextAlarmFormatted()
         }
         viewModelScope.launch {
-            weatherRepo.fetchWeather().onSuccess { forecast ->
+            val location = prefsRepo.weatherLocationFlow.first()
+            weatherRepo.fetchWeather(
+                latitude = location.latitude,
+                longitude = location.longitude,
+                cityName = location.cityName
+            ).onSuccess { forecast ->
                 weather.value = forecast
+                prefsRepo.saveCachedWeather(forecast)
             }
         }
     }
@@ -135,13 +144,24 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun pinApp(app: AppEntry) {
-        val newTile = TileItem(
-            id = "app_${app.packageName}",
-            label = app.label,
-            kind = TileKind.APP,
-            packageName = app.packageName,
-            size = TileSize.MEDIUM
-        )
+        val builtInKind = tileKindForBuiltInEntry(app)
+        val newTile = if (builtInKind != null) {
+            TileItem(
+                id = "builtin_${builtInKind.name.lowercase()}",
+                label = app.label.removeSuffix(" (Metro)"),
+                kind = builtInKind,
+                packageName = null,
+                size = TileSize.MEDIUM
+            )
+        } else {
+            TileItem(
+                id = "app_${app.packageName}",
+                label = app.label,
+                kind = TileKind.APP,
+                packageName = app.packageName,
+                size = TileSize.MEDIUM
+            )
+        }
         val updated = TileGridPacker.addTile(uiState.value.tiles, newTile)
         viewModelScope.launch { prefsRepo.saveTiles(updated) }
     }
@@ -163,7 +183,19 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun launchApp(entry: AppEntry) {
-        appRepo.launchApp(entry)
+        val builtInKind = tileKindForBuiltInEntry(entry)
+        if (builtInKind != null) {
+            when (builtInKind) {
+                TileKind.PHONE -> launchInternalActivity("com.wp.launcher.ui.phone.PhonePeopleActivity", "tab" to 0)
+                TileKind.PEOPLE -> launchInternalActivity("com.wp.launcher.ui.phone.PhonePeopleActivity", "tab" to 2)
+                TileKind.SETTINGS -> launchInternalActivity("com.wp.launcher.ui.settings.MetroSettingsActivity")
+                TileKind.CLOCK -> launchInternalActivity("com.wp.launcher.ui.clockweather.ClockWeatherActivity", "tab" to 0)
+                TileKind.WEATHER -> launchInternalActivity("com.wp.launcher.ui.clockweather.ClockWeatherActivity", "tab" to 1)
+                TileKind.APP -> appRepo.launchApp(entry)
+            }
+        } else {
+            appRepo.launchApp(entry)
+        }
     }
 
     fun openAppInfo(entry: AppEntry) {

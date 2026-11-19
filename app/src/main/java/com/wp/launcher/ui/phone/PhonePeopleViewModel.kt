@@ -18,6 +18,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+data class IndexedContactSection(
+    val header: String,
+    val items: List<ContactItem>
+)
+
 fun filterContacts(contacts: List<ContactItem>, query: String): List<ContactItem> {
     val trimmed = query.trim()
     if (trimmed.isEmpty()) return contacts
@@ -32,10 +37,20 @@ fun filterContacts(contacts: List<ContactItem>, query: String): List<ContactItem
     }
 }
 
+fun indexContacts(contacts: List<ContactItem>, query: String): List<IndexedContactSection> {
+    val filtered = filterContacts(contacts, query)
+        .sortedBy { AppIndexer.normalizeForSearch(it.name) }
+    val grouped = filtered.groupBy { AppIndexer.headerFor(it.name) }
+    return AppIndexer.alphabetKeys.mapNotNull { key ->
+        val items = grouped[key] ?: return@mapNotNull null
+        IndexedContactSection(header = key, items = items)
+    }
+}
+
 data class PhonePeopleUiState(
     val appearance: MetroAppearance = MetroAppearance(),
     val recentCalls: List<RecentCallItem> = emptyList(),
-    val filteredContacts: List<ContactItem> = emptyList(),
+    val contactSections: List<IndexedContactSection> = emptyList(),
     val contactQuery: String = "",
     val dialNumber: String = "",
     val hasContactsPermission: Boolean = false,
@@ -55,14 +70,14 @@ class PhonePeopleViewModel(application: Application) : AndroidViewModel(applicat
     val uiState: StateFlow<PhonePeopleUiState> = combine(
         prefsRepo.appearanceFlow,
         recentCalls,
-        combine(allContacts, contactQuery) { contacts, q -> filterContacts(contacts, q) to q },
+        combine(allContacts, contactQuery) { contacts, q -> indexContacts(contacts, q) to q },
         dialNumber,
         permsState
-    ) { appearance, calls, (filtered, q), dial, (hasContacts, hasCallLog) ->
+    ) { appearance, calls, (sections, q), dial, (hasContacts, hasCallLog) ->
         PhonePeopleUiState(
             appearance = appearance,
             recentCalls = calls,
-            filteredContacts = filtered,
+            contactSections = sections,
             contactQuery = q,
             dialNumber = dial,
             hasContactsPermission = hasContacts,

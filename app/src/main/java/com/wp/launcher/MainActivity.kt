@@ -30,6 +30,7 @@ import com.wp.launcher.ui.home.StartScreen
 import com.wp.launcher.ui.theme.BackgroundStyle
 import com.wp.launcher.ui.theme.LocalMetroPalette
 import com.wp.launcher.ui.theme.MetroTheme
+import com.wp.launcher.ui.theme.calculateInSampleSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -74,8 +75,20 @@ private fun LauncherRoot(
         value = if (backgroundStyle == BackgroundStyle.WALLPAPER && !wallpaperUri.isNullOrBlank()) {
             withContext(Dispatchers.IO) {
                 runCatching {
-                    context.contentResolver.openInputStream(Uri.parse(wallpaperUri))?.use { stream ->
-                        BitmapFactory.decodeStream(stream)
+                    val uri = Uri.parse(wallpaperUri)
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    context.contentResolver.openInputStream(uri)?.use { stream ->
+                        BitmapFactory.decodeStream(stream, null, bounds)
+                    }
+                    val sample = calculateInSampleSize(
+                        rawWidth = bounds.outWidth.coerceAtLeast(1),
+                        rawHeight = bounds.outHeight.coerceAtLeast(1),
+                        reqWidth = 1080,
+                        reqHeight = 1920
+                    )
+                    val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
+                    context.contentResolver.openInputStream(uri)?.use { stream ->
+                        BitmapFactory.decodeStream(stream, null, decodeOpts)
                     }
                 }.getOrNull()
             }

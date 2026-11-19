@@ -24,7 +24,11 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.text.BasicTextField
@@ -40,7 +44,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -49,6 +56,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.wp.launcher.domain.AppIndexer
 import com.wp.launcher.ui.theme.LocalMetroPalette
 import com.wp.launcher.ui.theme.MetroTheme
 import kotlinx.coroutines.launch
@@ -330,57 +338,135 @@ private fun ContactsTab(
         return
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.5.dp, palette.onBackground.copy(alpha = 0.5f))
-                .padding(horizontal = 12.dp, vertical = 10.dp)
-        ) {
-            if (uiState.contactQuery.isEmpty()) {
-                Text("buscar contato ou número...", color = palette.secondaryText, fontSize = 15.sp)
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    var showJumpOverlay by remember { mutableStateOf(false) }
+
+    val sectionIndexByHeader = remember(uiState.contactSections) {
+        val map = mutableMapOf<String, Int>()
+        var cursor = 0
+        for (section in uiState.contactSections) {
+            map[section.header] = cursor
+            cursor += 1 + section.items.size
+        }
+        map
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.5.dp, palette.onBackground.copy(alpha = 0.5f))
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            ) {
+                if (uiState.contactQuery.isEmpty()) {
+                    Text("buscar contato ou número...", color = palette.secondaryText, fontSize = 15.sp)
+                }
+                BasicTextField(
+                    value = uiState.contactQuery,
+                    onValueChange = onQueryChange,
+                    singleLine = true,
+                    textStyle = TextStyle(color = palette.onBackground, fontSize = 15.sp),
+                    cursorBrush = SolidColor(palette.accent),
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
-            BasicTextField(
-                value = uiState.contactQuery,
-                onValueChange = onQueryChange,
-                singleLine = true,
-                textStyle = TextStyle(color = palette.onBackground, fontSize = 15.sp),
-                cursorBrush = SolidColor(palette.accent),
-                modifier = Modifier.fillMaxWidth()
-            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                uiState.contactSections.forEach { section ->
+                    item(key = "contact_header_${section.header}") {
+                        Box(
+                            modifier = Modifier
+                                .padding(top = 8.dp, bottom = 4.dp)
+                                .size(34.dp)
+                                .background(palette.accent)
+                                .clickable { showJumpOverlay = true },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = section.header,
+                                color = Color.White,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Light
+                            )
+                        }
+                    }
+
+                    items(section.items, key = { "${it.id}_${it.phoneNumber}" }) { contact ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onCall(contact.phoneNumber) }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .background(palette.accent.copy(alpha = 0.85f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = contact.name.take(1).uppercase(),
+                                    color = Color.White,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Light
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text(contact.name, color = palette.onBackground, fontSize = 19.sp, fontWeight = FontWeight.Light)
+                                Text(contact.phoneNumber, color = palette.secondaryText, fontSize = 13.sp)
+                            }
+                        }
+                    }
+                }
+            }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            items(uiState.filteredContacts, key = { "${it.id}_${it.phoneNumber}" }) { contact ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onCall(contact.phoneNumber) }
-                        .padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+        if (showJumpOverlay) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(palette.background.copy(alpha = 0.94f))
+                    .clickable { showJumpOverlay = false }
+                    .padding(16.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(4),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .background(palette.accent),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = contact.name.take(1).uppercase(),
-                            color = Color.White,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Light
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column {
-                        Text(contact.name, color = palette.onBackground, fontSize = 19.sp, fontWeight = FontWeight.Light)
-                        Text(contact.phoneNumber, color = palette.secondaryText, fontSize = 13.sp)
+                    items(AppIndexer.alphabetKeys) { key ->
+                        val targetIndex = sectionIndexByHeader[key]
+                        val enabled = targetIndex != null
+                        Box(
+                            modifier = Modifier
+                                .size(58.dp)
+                                .background(if (enabled) palette.accent else palette.cardBackground)
+                                .clickable(enabled = enabled) {
+                                    showJumpOverlay = false
+                                    if (targetIndex != null) {
+                                        scope.launch { listState.scrollToItem(targetIndex) }
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = key,
+                                color = if (enabled) Color.White else palette.secondaryText,
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Light
+                            )
+                        }
                     }
                 }
             }

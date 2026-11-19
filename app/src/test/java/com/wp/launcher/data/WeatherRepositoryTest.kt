@@ -1,5 +1,6 @@
 package com.wp.launcher.data
 
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -34,9 +35,20 @@ class WeatherRepositoryTest {
     }
 
     @Test
-    fun `fetchWeatherSafe returns cached forecast when network fails`() {
-        val repo = WeatherRepository()
-        val result = runCatching { repo.parseOpenMeteoJson("{bad json", "São Paulo") }
-        assertTrue(result.isFailure)
+    fun `fetchWeather returns fallback cached forecast when network fails`() = runTest {
+        val cached = WeatherForecast(
+            cityName = "Curitiba",
+            currentTempC = 19.0,
+            conditionLabel = "Nublado",
+            dailyMinMax = emptyList()
+        )
+        val repo = WeatherRepository(
+            httpGet = { error("offline") },
+            initialCache = cached
+        )
+        val result = repo.fetchWeather(-25.4284, -49.2733, "Curitiba")
+        assertTrue(result.isSuccess)
+        assertEquals("Curitiba", result.getOrNull()?.cityName)
+        assertEquals(19.0, result.getOrNull()?.currentTempC ?: 0.0, 0.01)
     }
 }

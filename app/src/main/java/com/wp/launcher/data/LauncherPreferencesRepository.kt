@@ -25,6 +25,35 @@ class LauncherPreferencesRepository(
 
     private val appearanceKey = stringPreferencesKey("metro_appearance_json")
     private val tilesKey = stringPreferencesKey("metro_tiles_json")
+    private val weatherLocationKey = stringPreferencesKey("weather_location_json")
+    private val cachedWeatherKey = stringPreferencesKey("cached_weather_json")
+
+    val weatherLocationFlow: Flow<WeatherLocation> = dataStore.data.map { prefs ->
+        val raw = prefs[weatherLocationKey]
+        if (raw.isNullOrBlank()) {
+            presetWeatherLocations.first()
+        } else {
+            runCatching { json.decodeFromString<WeatherLocation>(raw) }.getOrDefault(presetWeatherLocations.first())
+        }
+    }
+
+    val cachedWeatherFlow: Flow<WeatherForecast?> = dataStore.data.map { prefs ->
+        val raw = prefs[cachedWeatherKey]
+        if (raw.isNullOrBlank()) null
+        else runCatching { json.decodeFromString<WeatherForecast>(raw) }.getOrNull()
+    }
+
+    suspend fun saveWeatherLocation(location: WeatherLocation) {
+        dataStore.edit { prefs ->
+            prefs[weatherLocationKey] = json.encodeToString(location)
+        }
+    }
+
+    suspend fun saveCachedWeather(forecast: WeatherForecast) {
+        dataStore.edit { prefs ->
+            prefs[cachedWeatherKey] = json.encodeToString(forecast)
+        }
+    }
 
     val appearanceFlow: Flow<MetroAppearance> = dataStore.data.map { prefs ->
         val raw = prefs[appearanceKey]

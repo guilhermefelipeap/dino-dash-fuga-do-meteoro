@@ -7,6 +7,23 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import com.wp.launcher.model.AppEntry
+import com.wp.launcher.model.TileKind
+
+private const val BUILTIN_PREFIX = "builtin:"
+
+fun builtInAppEntries(packageName: String): List<AppEntry> = listOf(
+    AppEntry("Telefone", packageName, "${BUILTIN_PREFIX}${TileKind.PHONE.name}", isSystemIntegrated = true),
+    AppEntry("Pessoas", packageName, "${BUILTIN_PREFIX}${TileKind.PEOPLE.name}", isSystemIntegrated = true),
+    AppEntry("Relógio", packageName, "${BUILTIN_PREFIX}${TileKind.CLOCK.name}", isSystemIntegrated = true),
+    AppEntry("Clima", packageName, "${BUILTIN_PREFIX}${TileKind.WEATHER.name}", isSystemIntegrated = true),
+    AppEntry("Configurações (Metro)", packageName, "${BUILTIN_PREFIX}${TileKind.SETTINGS.name}", isSystemIntegrated = true)
+)
+
+fun tileKindForBuiltInEntry(entry: AppEntry): TileKind? {
+    if (!entry.isSystemIntegrated || !entry.activityName.startsWith(BUILTIN_PREFIX)) return null
+    val raw = entry.activityName.removePrefix(BUILTIN_PREFIX)
+    return runCatching { TileKind.valueOf(raw) }.getOrNull()
+}
 
 class AppListRepository(private val context: Context) {
 
@@ -16,7 +33,7 @@ class AppListRepository(private val context: Context) {
             addCategory(Intent.CATEGORY_LAUNCHER)
         }
         val resolved = pm.queryIntentActivities(intent, PackageManager.MATCH_ALL)
-        return resolved.mapNotNull { info ->
+        val externalApps = resolved.mapNotNull { info ->
             val pkg = info.activityInfo?.packageName ?: return@mapNotNull null
             val activity = info.activityInfo?.name ?: return@mapNotNull null
             if (pkg == context.packageName) return@mapNotNull null
@@ -28,6 +45,7 @@ class AppListRepository(private val context: Context) {
                 isSystemIntegrated = false
             )
         }
+        return builtInAppEntries(context.packageName) + externalApps
     }
 
     fun launchApp(entry: AppEntry): Boolean {
