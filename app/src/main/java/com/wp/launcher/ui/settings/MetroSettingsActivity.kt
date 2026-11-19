@@ -46,6 +46,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -219,6 +220,21 @@ private fun MetroSettingsScreen(
         }
 
         Spacer(modifier = Modifier.height(20.dp))
+        SectionLabel("modo imersivo (tela cheia)")
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            ThemeChoiceButton(
+                label = "ativado",
+                selected = appearance.immersiveMode,
+                onClick = { onUpdateAppearance(appearance.copy(immersiveMode = true)) }
+            )
+            ThemeChoiceButton(
+                label = "desativado",
+                selected = !appearance.immersiveMode,
+                onClick = { onUpdateAppearance(appearance.copy(immersiveMode = false)) }
+            )
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
         SectionLabel("integração android")
 
         Button(
@@ -234,6 +250,7 @@ private fun MetroSettingsScreen(
                     context.startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
                 }
             },
+            shape = RectangleShape,
             colors = ButtonDefaults.buttonColors(containerColor = palette.accent),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -248,6 +265,7 @@ private fun MetroSettingsScreen(
                     context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                 }
             },
+            shape = RectangleShape,
             colors = ButtonDefaults.buttonColors(containerColor = palette.cardBackground),
             modifier = Modifier.fillMaxWidth()
         ) {

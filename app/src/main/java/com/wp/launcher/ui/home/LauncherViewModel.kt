@@ -9,6 +9,7 @@ import com.wp.launcher.data.AppListRepository
 import com.wp.launcher.data.ClockStatusProvider
 import com.wp.launcher.data.LauncherPreferencesRepository
 import com.wp.launcher.data.NotificationStore
+import com.wp.launcher.data.PhonePeopleRepository
 import com.wp.launcher.data.TileNotificationState
 import com.wp.launcher.data.WeatherForecast
 import com.wp.launcher.data.WeatherRepository
@@ -31,12 +32,19 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+data class LiveHubMetrics(
+    val missedCallsCount: Int = 0,
+    val lastMissedCaller: String? = null,
+    val contactNames: List<String> = emptyList()
+)
+
 data class LauncherUiState(
     val appearance: MetroAppearance = MetroAppearance(),
     val tiles: List<TileItem> = emptyList(),
     val notifications: Map<String, TileNotificationState> = emptyMap(),
     val weather: WeatherForecast? = null,
     val nextAlarm: String? = null,
+    val hubMetrics: LiveHubMetrics = LiveHubMetrics(),
     val appSections: List<IndexedAppSection> = emptyList(),
     val searchQuery: String = "",
     val editingTileId: String? = null
@@ -45,6 +53,7 @@ data class LauncherUiState(
 class LauncherViewModel(application: Application) : AndroidViewModel(application) {
     private val prefsRepo = LauncherPreferencesRepository(application.launcherDataStore)
     private val appRepo = AppListRepository(application)
+    private val phoneRepo = PhonePeopleRepository(application)
     private val weatherRepo = WeatherRepository()
     private val clockProvider = ClockStatusProvider(application)
 
@@ -53,14 +62,21 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val editingTileId = MutableStateFlow<String?>(null)
     private val weather = MutableStateFlow<WeatherForecast?>(null)
     private val nextAlarm = MutableStateFlow<String?>(null)
+    private val hubMetrics = MutableStateFlow(LiveHubMetrics())
 
     private val dynamicDataFlow = combine(
         NotificationStore.states,
         prefsRepo.cachedWeatherFlow,
         weather,
-        nextAlarm
-    ) { notifications, cachedForecast, liveForecast, alarm ->
-        Triple(notifications, liveForecast ?: cachedForecast, alarm)
+        nextAlarm,
+        hubMetrics
+    ) { notifications, cachedForecast, liveForecast, alarm, metrics ->
+        DynamicSnapshot(
+            notifications = notifications,
+            weather = liveForecast ?: cachedForecast,
+            nextAlarm = alarm,
+            hubMetrics = metrics
+        )
     }
 
     private val appListFlow = combine(rawApps, searchQuery) { apps, query ->
@@ -73,13 +89,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         dynamicDataFlow,
         appListFlow,
         editingTileId
-    ) { appearance, tiles, (notifications, weatherForecast, alarm), (sections, query), editingId ->
+    ) { appearance, tiles, snapshot, (sections, query), editingId ->
         LauncherUiState(
             appearance = appearance,
             tiles = tiles,
-            notifications = notifications,
-            weather = weatherForecast,
-            nextAlarm = alarm,
+            notifications = snapshot.notifications,
+            weather = snapshot.weather,
+            nextAlarm = snapshot.nextAlarm,
+            hubMetrics = snapshot.hubMetrics,
             appSections = sections,
             searchQuery = query,
             editingTileId = editingId
@@ -98,6 +115,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch(Dispatchers.IO) {
             rawApps.value = appRepo.loadInstalledApps()
             nextAlarm.value = clockProvider.getNextAlarmFormatted()
+            val recentCalls = phoneRepo.loadRecentCalls(limit = 20)
+            val missed = recentCalls.filter { it.typeLabel == "Perdida" }
+            val contacts = phoneRepo.loadContacts().take(18).map { it.name }
+            hubMetrics.value = LiveHubMetrics(
+                missedCallsCount = missed.size,
+                lastMissedCaller = missed.firstOrNull()?.displayName,
+                contactNames = contacts
+            )
         }
         viewModelScope.launch {
             val location = prefsRepo.weatherLocationFlow.first()
@@ -171,7 +196,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             editingTileId.value = null
             return
         }
-        val ctx = getApplication<Application>()
         when (tile.kind) {
             TileKind.APP -> tile.packageName?.let { appRepo.launchPackage(it) }
             TileKind.PHONE -> launchInternalActivity("com.wp.launcher.ui.phone.PhonePeopleActivity", "tab" to 0)
@@ -218,3 +242,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         runCatching { ctx.startActivity(intent) }
     }
 }
+
+private data class DynamicSnapshot(
+    val notifications: Map<String, TileNotificationState>,
+    val weather: WeatherForecast?,
+    val nextAlarm: String?,
+    val hubMetrics: LiveHubMetrics
+)

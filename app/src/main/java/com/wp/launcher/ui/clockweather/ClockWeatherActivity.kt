@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -178,6 +179,7 @@ private fun ClockWeatherScreen(
                     Spacer(modifier = Modifier.height(20.dp))
                     Button(
                         onClick = { clockProvider.openSetAlarm() },
+                        shape = RectangleShape,
                         colors = ButtonDefaults.buttonColors(containerColor = palette.accent),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -186,6 +188,7 @@ private fun ClockWeatherScreen(
                     Spacer(modifier = Modifier.height(10.dp))
                     Button(
                         onClick = { clockProvider.openAllAlarms() },
+                        shape = RectangleShape,
                         colors = ButtonDefaults.buttonColors(containerColor = palette.cardBackground),
                         modifier = Modifier.fillMaxWidth()
                     ) {

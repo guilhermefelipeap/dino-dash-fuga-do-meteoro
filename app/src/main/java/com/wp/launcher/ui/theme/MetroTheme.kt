@@ -1,16 +1,22 @@
 package com.wp.launcher.ui.theme
 
+import android.app.Activity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -43,7 +49,8 @@ data class MetroAppearance(
     val accentColor: AccentColor = AccentColor.COBALT,
     val backgroundStyle: BackgroundStyle = BackgroundStyle.SOLID,
     val wallpaperUri: String? = null,
-    val tileOpacity: Float = 0.8f
+    val tileOpacity: Float = 0.8f,
+    val immersiveMode: Boolean = true
 )
 
 data class MetroPalette(
@@ -128,6 +135,24 @@ fun MetroTheme(
             onBackground = palette.onBackground,
             onSurface = palette.onBackground
         )
+    }
+
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? Activity)?.window ?: return@SideEffect
+            val controller = WindowCompat.getInsetsController(window, view)
+            val isLight = appearance.themeMode == ThemeMode.LIGHT
+            controller.isAppearanceLightStatusBars = isLight
+            controller.isAppearanceLightNavigationBars = isLight
+            if (appearance.immersiveMode) {
+                controller.systemBarsBehavior =
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                controller.hide(WindowInsetsCompat.Type.systemBars())
+            } else {
+                controller.show(WindowInsetsCompat.Type.systemBars())
+            }
+        }
     }
 
     CompositionLocalProvider(LocalMetroPalette provides palette) {

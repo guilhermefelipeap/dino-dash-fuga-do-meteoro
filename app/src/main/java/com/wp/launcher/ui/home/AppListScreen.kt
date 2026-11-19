@@ -1,5 +1,6 @@
 package com.wp.launcher.ui.home
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -68,6 +69,10 @@ fun AppListScreen(
     val scope = rememberCoroutineScope()
     var showJumpOverlay by remember { mutableStateOf(false) }
     var contextApp by remember { mutableStateOf<AppEntry?>(null) }
+
+    BackHandler(enabled = showJumpOverlay) {
+        showJumpOverlay = false
+    }
 
     val sectionIndexByHeader = remember(uiState.appSections) {
         val map = mutableMapOf<String, Int>()

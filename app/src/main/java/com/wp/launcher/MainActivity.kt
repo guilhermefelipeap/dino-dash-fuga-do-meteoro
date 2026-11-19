@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -13,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
@@ -22,8 +24,10 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.util.lerp
 import com.wp.launcher.ui.home.AppListScreen
 import com.wp.launcher.ui.home.LauncherViewModel
 import com.wp.launcher.ui.home.StartScreen
@@ -34,6 +38,7 @@ import com.wp.launcher.ui.theme.calculateInSampleSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.absoluteValue
 
 class MainActivity : ComponentActivity() {
     private val viewModel: LauncherViewModel by viewModels()
@@ -47,7 +52,8 @@ class MainActivity : ComponentActivity() {
                 LauncherRoot(
                     viewModel = viewModel,
                     wallpaperUri = uiState.appearance.wallpaperUri,
-                    backgroundStyle = uiState.appearance.backgroundStyle
+                    backgroundStyle = uiState.appearance.backgroundStyle,
+                    immersiveMode = uiState.appearance.immersiveMode
                 )
             }
         }
@@ -63,13 +69,22 @@ class MainActivity : ComponentActivity() {
 private fun LauncherRoot(
     viewModel: LauncherViewModel,
     wallpaperUri: String?,
-    backgroundStyle: BackgroundStyle
+    backgroundStyle: BackgroundStyle,
+    immersiveMode: Boolean
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val palette = LocalMetroPalette.current
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { 2 })
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+
+    // Keep launcher immersive: Back exits edit mode, returns from App List to Start Screen, and stays on Home
+    BackHandler(enabled = true) {
+        when {
+            uiState.editingTileId != null -> viewModel.startEditing(null)
+            pagerState.currentPage != 0 -> scope.launch { pagerState.animateScrollToPage(0) }
+        }
+    }
 
     val wallpaperBitmap by produceState<Bitmap?>(initialValue = null, wallpaperUri, backgroundStyle) {
         value = if (backgroundStyle == BackgroundStyle.WALLPAPER && !wallpaperUri.isNullOrBlank()) {
@@ -116,12 +131,28 @@ private fun LauncherRoot(
             )
         }
 
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier
+        val insetsModifier = if (immersiveMode) {
+            Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+        } else {
+            Modifier
                 .fillMaxSize()
                 .safeDrawingPadding()
+        }
+
+        HorizontalPager(
+            state = pagerState,
+            modifier = insetsModifier
         ) { page ->
+            val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).absoluteValue
+            val metroTransitionModifier = Modifier.graphicsLayer {
+                alpha = lerp(0.55f, 1f, 1f - pageOffset.coerceIn(0f, 1f))
+                val scale = lerp(0.95f, 1f, 1f - pageOffset.coerceIn(0f, 1f))
+                scaleX = scale
+                scaleY = scale
+            }
+
             if (page == 0) {
                 StartScreen(
                     uiState = uiState,
@@ -133,7 +164,8 @@ private fun LauncherRoot(
                     onClearEditing = { viewModel.startEditing(null) },
                     onGoToAppList = {
                         scope.launch { pagerState.animateScrollToPage(1) }
-                    }
+                    },
+                    modifier = metroTransitionModifier
                 )
             } else {
                 AppListScreen(
@@ -148,7 +180,8 @@ private fun LauncherRoot(
                     onUninstallApp = viewModel::uninstallApp,
                     onBackToStart = {
                         scope.launch { pagerState.animateScrollToPage(0) }
-                    }
+                    },
+                    modifier = metroTransitionModifier
                 )
             }
         }
