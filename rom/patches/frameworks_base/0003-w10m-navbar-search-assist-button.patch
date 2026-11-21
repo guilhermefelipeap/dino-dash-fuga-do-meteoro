@@ -1,45 +1,36 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: W10M GSI Project <w10m-gsi@local>
-Date: Sat, 21 Nov 2026 16:42:00 +0000
+Date: Sat, 21 Nov 2026 16:46:00 +0000
 Subject: [PATCH 3/4] w10m: wire navbar Search button to dispatch Intent.ACTION_ASSIST
 
-Configures the W10M 3-button navigation bar (Back, Home/Windows,
-Search) on Vanilla GSI so tapping the Search button dispatches
-Intent.ACTION_ASSIST targeting com.w10m.launcher's
-UniversalSearchActivity (without requiring GMS / Google Search).
+Keeps the built-in AOSP 3-button `recent[1WC]` navbar slot (themed as
+the W10M magnifying glass Search icon by W10mSystemUIOverlay's
+ic_sysbar_recent.xml) and rewires NavigationBar.onRecentsClick() on
+Vanilla GSI to dispatch Intent.ACTION_ASSIST targeting
+com.w10m.launcher's UniversalSearchActivity without requiring GMS.
 
 Change-Id: Iw10m0003navbarsearchassistbutton
 ---
- packages/SystemUI/res/values/config.xml            |  3 ++-
- .../navigationbar/views/NavigationBar.java         | 13 ++++++++++---
- 2 files changed, 12 insertions(+), 4 deletions(-)
+ .../navigationbar/views/NavigationBar.java         | 17 +++++++++++------
+ 1 file changed, 11 insertions(+), 6 deletions(-)
 
-diff --git a/packages/SystemUI/res/values/config.xml b/packages/SystemUI/res/values/config.xml
-index 8f7e6d5c4b3a..9a8b7c6d5e4f 100644
---- a/packages/SystemUI/res/values/config.xml
-+++ b/packages/SystemUI/res/values/config.xml
-@@ -342,5 +342,6 @@
-     <!-- Default 3-button navigation bar layout -->
-     <string name="config_navBarLayoutHandle" translatable="false">left[.5W],home_handle;right[.5W]</string>
--    <string name="config_navBarLayout" translatable="false">left[.5W],back[1WC];home;recent[1WC],right[.5W]</string>
-+    <!-- W10M 3-button navbar: Back, Windows (Home), Search (ACTION_ASSIST) -->
-+    <string name="config_navBarLayout" translatable="false">left[.5W],back[1WC];home;search[1WC],right[.5W]</string>
-     <string name="config_navBarLayoutQuickstep" translatable="false">left[.5W],back[1WC];home_handle;right[.5W]</string>
-     <bool name="config_navBarCanMove">false</bool>
 diff --git a/packages/SystemUI/src/com/android/systemui/navigationbar/views/NavigationBar.java b/packages/SystemUI/src/com/android/systemui/navigationbar/views/NavigationBar.java
-index 5a6b7c8d9e0f..0f9e8d7c6b5a 100644
+index 5a6b7c8d9e0f..2a4c6e8f0b1d 100644
 --- a/packages/SystemUI/src/com/android/systemui/navigationbar/views/NavigationBar.java
 +++ b/packages/SystemUI/src/com/android/systemui/navigationbar/views/NavigationBar.java
-@@ -1120,10 +1120,17 @@ public class NavigationBar extends ViewController<NavigationBarView> implements
+@@ -1118,12 +1118,17 @@ public class NavigationBar extends ViewController<NavigationBarView> implements
+     }
+ 
      private void onRecentsClick(View v) {
-         if (LatencyTracker.isEnabled(mContext)) {
-             LatencyTracker.getInstance(mContext).onActionStart(ACTION_TOGGLE_RECENTS);
-         }
+-        if (LatencyTracker.isEnabled(mContext)) {
+-            LatencyTracker.getInstance(mContext).onActionStart(ACTION_TOGGLE_RECENTS);
+-        }
 -        mStatusBarKeyguardViewManager.abortPendingLock();
 -        mOverviewProxyService.onOverviewToggle();
 -        mCommandQueue.toggleRecentApps();
-+        // W10M Vanilla ROM: right-hand navbar Search button dispatches Intent.ACTION_ASSIST
-+        // to com.w10m.launcher's UniversalSearchActivity (Recents remains on Back long-press).
++        // W10M Vanilla ROM: keep built-in recent[1WC] slot (themed as Search icon by
++        // W10mSystemUIOverlay/ic_sysbar_recent.xml) and dispatch Intent.ACTION_ASSIST
++        // to com.w10m.launcher's UniversalSearchActivity.
 +        final Intent assistIntent = new Intent(Intent.ACTION_ASSIST);
 +        assistIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
 +        if (mAssistManagerLazy != null && mActivityStarter != null) {
