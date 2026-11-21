@@ -84,4 +84,16 @@ class SmsThreadGrouperTest {
         assertTrue(multipartPlan is SmsSendPlan.Multipart)
         assertEquals(SmsSendPlan.Multipart(longBody), multipartPlan)
     }
+
+    @Test
+    fun `extractRecipientFromSchemeSpecificPart preserves leading plus in E164 URIs`() {
+        assertEquals(
+            "+5511999991234",
+            SmsThreadGrouper.extractRecipientFromSchemeSpecificPart("+5511999991234?body=oi")
+        )
+        assertEquals(
+            "+5511999991234",
+            SmsThreadGrouper.extractRecipientFromSchemeSpecificPart("%2B5511999991234?body=oi")
+        )
+    }
 }

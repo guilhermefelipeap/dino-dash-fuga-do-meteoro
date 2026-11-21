@@ -61,7 +61,12 @@ class HeadlessSmsSendService : Service() {
             val smsManager = resolveSmsManager(context) ?: return
             val sentBody = when (plan) {
                 is SmsSendPlan.Single -> {
-                    smsManager.sendTextMessage(recipient, null, plan.body, null, null)
+                    val parts = smsManager.divideMessage(plan.body)
+                    if (parts.size > 1) {
+                        smsManager.sendMultipartTextMessage(recipient, null, parts, null, null)
+                    } else {
+                        smsManager.sendTextMessage(recipient, null, plan.body, null, null)
+                    }
                     plan.body
                 }
                 is SmsSendPlan.Multipart -> {

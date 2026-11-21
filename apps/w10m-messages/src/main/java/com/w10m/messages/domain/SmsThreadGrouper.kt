@@ -92,8 +92,9 @@ object SmsThreadGrouper {
         if (part.isEmpty()) return ""
 
         val beforeQuery = part.substringBefore('?')
+        val safeForUrlDecode = beforeQuery.replace("+", "%2B")
         val decoded = runCatching {
-            URLDecoder.decode(beforeQuery, Charsets.UTF_8.name())
+            URLDecoder.decode(safeForUrlDecode, Charsets.UTF_8.name())
         }.getOrDefault(beforeQuery)
 
         return decoded
