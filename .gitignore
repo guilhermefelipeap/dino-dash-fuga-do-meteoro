@@ -8,3 +8,4 @@ local.properties
 captures/
 .cxx/
 *.apk
+rom/vendor_w10m/prebuilts/**/*.apk

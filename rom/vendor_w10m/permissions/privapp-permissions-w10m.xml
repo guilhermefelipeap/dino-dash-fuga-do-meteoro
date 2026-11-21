@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Privileged app permission allowlist for W10M GSI system apps.
+  Every privileged app in w10m.mk / Android.bp MUST have a matching entry here
+  to prevent SystemServer priv-app permission enforcement bootloops.
+-->
+<permissions>
+    <privapp-permissions package="com.w10m.launcher">
+        <permission name="android.permission.BIND_APPWIDGET" />
+        <permission name="android.permission.STATUS_BAR" />
+        <permission name="android.permission.CONTROL_REMOTE_APP_TRANSITION_ANIMATIONS" />
+    </privapp-permissions>
+
+    <privapp-permissions package="com.w10m.settings">
+        <permission name="android.permission.WRITE_SECURE_SETTINGS" />
+        <permission name="android.permission.MODIFY_PHONE_STATE" />
+        <permission name="android.permission.NETWORK_SETTINGS" />
+    </privapp-permissions>
+
+    <privapp-permissions package="com.w10m.phone">
+        <permission name="android.permission.CONTROL_INCALL_EXPERIENCE" />
+        <permission name="android.permission.MODIFY_PHONE_STATE" />
+        <permission name="android.permission.READ_PRIVILEGED_PHONE_STATE" />
+        <permission name="android.permission.ALLOW_ANY_CODEC_FOR_PLAYBACK" />
+    </privapp-permissions>
+
+    <privapp-permissions package="com.w10m.messages">
+        <permission name="android.permission.READ_PRIVILEGED_PHONE_STATE" />
+        <permission name="android.permission.SEND_SMS_NO_CONFIRMATION" />
+    </privapp-permissions>
+
+    <privapp-permissions package="com.w10m.clockweather">
+        <permission name="android.permission.SCHEDULE_EXACT_ALARM" />
+    </privapp-permissions>
+
+    <privapp-permissions package="com.w10m.calculator">
+        <!-- No extra privileged permissions required; entry kept for strict AOSP allowlist parity -->
+    </privapp-permissions>
+
+    <privapp-permissions package="com.w10m.files">
+        <permission name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+        <permission name="android.permission.WRITE_MEDIA_STORAGE" />
+    </privapp-permissions>
+
+    <privapp-permissions package="com.w10m.photos">
+        <permission name="android.permission.WRITE_MEDIA_STORAGE" />
+    </privapp-permissions>
+</permissions>
