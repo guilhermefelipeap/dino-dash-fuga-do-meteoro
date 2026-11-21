@@ -101,16 +101,15 @@ class FilesActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val storageRootPath = resolveStorageRoot(this)
-
         setContent {
             var themeState by remember { mutableStateOf(W10mThemeState()) }
             var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-            var currentPath by rememberSaveable { mutableStateOf(storageRootPath) }
+            var storageRootPath by rememberSaveable { mutableStateOf("") }
+            var currentPath by rememberSaveable { mutableStateOf("") }
             var showHidden by rememberSaveable { mutableStateOf(false) }
             var refreshTrigger by remember { mutableIntStateOf(0) }
             var entries by remember { mutableStateOf<List<FileNode>>(emptyList()) }
-            var isLoading by remember { mutableStateOf(false) }
+            var isLoading by remember { mutableStateOf(true) }
             var readError by remember { mutableStateOf<String?>(null) }
             var selectedFile by remember { mutableStateOf<FileNode?>(null) }
 
@@ -125,12 +124,23 @@ class FilesActivity : ComponentActivity() {
             }
 
             LaunchedEffect(Unit) {
-                themeState = withContext(Dispatchers.IO) {
-                    W10mThemeClient(this@FilesActivity).loadThemeState()
+                val (loadedTheme, resolvedRoot) = withContext(Dispatchers.IO) {
+                    val theme = W10mThemeClient(this@FilesActivity).loadThemeState()
+                    val root = resolveStorageRoot(this@FilesActivity)
+                    theme to root
+                }
+                themeState = loadedTheme
+                storageRootPath = resolvedRoot
+                if (currentPath.isBlank()) {
+                    currentPath = resolvedRoot
                 }
             }
 
             LaunchedEffect(currentPath, showHidden, refreshTrigger, hasStoragePermission) {
+                if (currentPath.isBlank()) {
+                    isLoading = true
+                    return@LaunchedEffect
+                }
                 isLoading = true
                 readError = null
                 val result = withContext(Dispatchers.IO) {
@@ -146,15 +156,21 @@ class FilesActivity : ComponentActivity() {
             }
 
             val canNavigateUp = remember(currentPath, storageRootPath) {
-                val currentFile = File(currentPath)
-                val parent = currentFile.parentFile
-                currentPath != storageRootPath && parent != null && parent.canRead()
+                if (currentPath.isBlank() || storageRootPath.isBlank() || currentPath == storageRootPath) {
+                    false
+                } else {
+                    val normalizedRoot = storageRootPath.trimEnd(File.separatorChar)
+                    val normalizedCurrent = currentPath.trimEnd(File.separatorChar)
+                    val parent = File(normalizedCurrent).parentFile?.absolutePath
+                    parent != null && normalizedCurrent.startsWith("$normalizedRoot${File.separator}")
+                }
             }
 
             fun navigateUp() {
+                if (!canNavigateUp) return
                 selectedFile = null
                 val parent = File(currentPath).parentFile
-                if (parent != null && currentPath != storageRootPath) {
+                if (parent != null) {
                     currentPath = parent.absolutePath
                 }
             }
@@ -179,7 +195,9 @@ class FilesActivity : ComponentActivity() {
                     onClick = {
                         selectedFile = null
                         selectedTab = 0
-                        currentPath = storageRootPath
+                        if (storageRootPath.isNotBlank()) {
+                            currentPath = storageRootPath
+                        }
                     }
                 ),
                 W10mCommandAction(
@@ -653,7 +671,8 @@ private fun readDirectoryEntries(path: String, showHidden: Boolean): Result<List
         if (!dir.exists()) {
             throw IllegalStateException("Pasta não encontrada: $path")
         }
-        val children = dir.listFiles() ?: emptyArray()
+        val children = dir.listFiles()
+            ?: throw SecurityException("Sem permissão para ler esta pasta.")
         val nodes = children
             .asSequence()
             .filter { showHidden || !it.name.startsWith(".") }
