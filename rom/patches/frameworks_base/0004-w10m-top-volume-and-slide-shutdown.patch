@@ -1,0 +1,75 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: W10M GSI Project <w10m-gsi@local>
+Date: Sat, 21 Nov 2026 16:43:00 +0000
+Subject: [PATCH 4/4] w10m: move volume dialog to top and add slide-to-shutdown prompt
+
+Positions the SystemUI volume dialog at the top of the display
+(Gravity.TOP | Gravity.FILL_HORIZONTAL) like Windows 10 Mobile and
+adds the W10M vertical "Slide down to power off" shutdown prompt in
+GlobalActionsDialogLite.
+
+Change-Id: Iw10m0004topvolumeandslideshutdown
+---
+ .../systemui/globalactions/GlobalActionsDialogLite.java | 27 +++++++++++++++++++++--
+ .../android/systemui/volume/VolumeDialogImpl.java       |  8 +++++---
+ 2 files changed, 30 insertions(+), 5 deletions(-)
+
+diff --git a/packages/SystemUI/src/com/android/systemui/volume/VolumeDialogImpl.java b/packages/SystemUI/src/com/android/systemui/volume/VolumeDialogImpl.java
+index 6c7d8e9f0a1b..1b0a9f8e7d6c 100644
+--- a/packages/SystemUI/src/com/android/systemui/volume/VolumeDialogImpl.java
++++ b/packages/SystemUI/src/com/android/systemui/volume/VolumeDialogImpl.java
+@@ -435,9 +435,11 @@ public class VolumeDialogImpl implements VolumeDialog,
+         lp.flags &= ~WindowManager.LayoutParams.FLAG_DIM_BEHIND;
+         lp.flags |= WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                 | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
+-        lp.gravity = isLandscape() ? Gravity.TOP | Gravity.RIGHT : Gravity.CENTER_VERTICAL | Gravity.RIGHT;
+-        lp.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+-        lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
++        // W10M top volume dropdown bar spanning full width at top of display.
++        lp.gravity = Gravity.TOP | Gravity.FILL_HORIZONTAL;
++        lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
++        lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
++        lp.y = 0;
+         mWindow.setAttributes(lp);
+         mWindow.setLayout(lp.width, lp.height);
+     }
+diff --git a/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsDialogLite.java b/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsDialogLite.java
+index 7d8e9f0a1b2c..2c1b0a9f8e7d 100644
+--- a/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsDialogLite.java
++++ b/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsDialogLite.java
+@@ -842,8 +842,31 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
+         mDialog = createDialog();
+         prepareDialog();
+         WindowManager.LayoutParams attrs = mDialog.getWindow().getAttributes();
+-        attrs.setTitle("ActionsDialog");
+-        mDialog.show();
++        attrs.setTitle("W10mSlideToShutdownDialog");
++        // W10M power menu: "Slide down to power off" vertical drag-to-shutdown prompt.
++        final View decor = mDialog.getWindow().getDecorView();
++        decor.setContentDescription("Slide down to power off");
++        final float shutdownThresholdPx = mContext.getResources().getDisplayMetrics().heightPixels * 0.40f;
++        final float[] startY = new float[1];
++        decor.setOnTouchListener((v, event) -> {
++            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
++                startY[0] = event.getRawY();
++                return true;
++            } else if (event.getActionMasked() == MotionEvent.ACTION_MOVE) {
++                float dy = Math.max(0f, event.getRawY() - startY[0]);
++                v.setTranslationY(dy);
++                return true;
++            } else if (event.getActionMasked() == MotionEvent.ACTION_UP) {
++                if (event.getRawY() - startY[0] >= shutdownThresholdPx) {
++                    mWindowManagerFuncs.shutdown();
++                } else {
++                    v.animate().translationY(0f).setDuration(180).start();
++                }
++                return true;
++            }
++            return false;
++        });
++        mDialog.show();
+     }
+ 
+     protected ActionsDialogLite createDialog() {
+-- 
+2.47.0
