@@ -27,6 +27,12 @@ EXPECTED_MODULES = [
     "W10mPhotos",
 ]
 
+EXPECTED_OVERLAYS = [
+    "W10mFrameworkOverlay",
+    "W10mSystemUIOverlay",
+    "W10mSettingsOverlay",
+]
+
 EXPECTED_PACKAGES = [
     "com.w10m.launcher",
     "com.w10m.settings",
@@ -143,21 +149,24 @@ def main() -> int:
     bp_text = ANDROID_BP.read_text(encoding="utf-8")
     export_text = EXPORT_SCRIPT.read_text(encoding="utf-8")
 
-    # 1. Exact 1:1 parity of all 8 modules between w10m.mk and Android.bp
+    # 1. Exact 1:1 parity of all 8 app modules between w10m.mk and Android.bp (allowing registered RRO overlays)
     mk_packages = parse_product_packages(mk_text)
     bp_imports = parse_android_app_imports(bp_text)
+    mk_app_packages = [p for p in mk_packages if p not in EXPECTED_OVERLAYS]
 
-    if sorted(mk_packages) != sorted(EXPECTED_MODULES):
+    if len(mk_packages) != len(set(mk_packages)):
+        errors.append(f"w10m.mk PRODUCT_PACKAGES contains duplicate entries: {mk_packages}")
+    if sorted(mk_app_packages) != sorted(EXPECTED_MODULES):
         errors.append(
-            f"w10m.mk PRODUCT_PACKAGES mismatch: got {mk_packages}, expected {EXPECTED_MODULES}"
+            f"w10m.mk PRODUCT_PACKAGES app modules mismatch: got {mk_app_packages}, expected {EXPECTED_MODULES}"
         )
     if sorted(bp_imports.keys()) != sorted(EXPECTED_MODULES):
         errors.append(
             f"Android.bp android_app_import mismatch: got {list(bp_imports.keys())}, expected {EXPECTED_MODULES}"
         )
-    if set(mk_packages) != set(bp_imports.keys()):
+    if set(mk_app_packages) != set(bp_imports.keys()):
         errors.append(
-            f"Parity mismatch between w10m.mk ({set(mk_packages)}) and Android.bp ({set(bp_imports.keys())})"
+            f"Parity mismatch between w10m.mk ({set(mk_app_packages)}) and Android.bp ({set(bp_imports.keys())})"
         )
 
     # 2. Verify each android_app_import stanza details

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- W10M flat sharp-corner Settings geometry (0dp everywhere) -->
+    <dimen name="search_bar_corner_radius">0dp</dimen>
+    <dimen name="homepage_preference_corner_radius">0dp</dimen>
+    <dimen name="settingslib_switchbar_corner_radius">0dp</dimen>
+    <dimen name="contextual_card_corner_radius">0dp</dimen>
+</resources>

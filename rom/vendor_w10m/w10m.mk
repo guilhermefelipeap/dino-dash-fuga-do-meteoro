@@ -16,10 +16,17 @@ PRODUCT_PACKAGES += \
     W10mFiles \
     W10mPhotos
 
-# Privileged app allowlist and default runtime permission grants
+# W10M Global Static RRO Overlays (framework-res, SystemUI, Settings)
+PRODUCT_PACKAGES += \
+    W10mFrameworkOverlay \
+    W10mSystemUIOverlay \
+    W10mSettingsOverlay
+
+# Privileged app allowlist, default runtime permission grants, and pOLED boot animation
 PRODUCT_COPY_FILES += \
     vendor/w10m/permissions/privapp-permissions-w10m.xml:$(TARGET_COPY_OUT_SYSTEM)/etc/permissions/privapp-permissions-w10m.xml \
-    vendor/w10m/permissions/default-permissions-w10m.xml:$(TARGET_COPY_OUT_SYSTEM)/etc/default-permissions/default-permissions-w10m.xml
+    vendor/w10m/permissions/default-permissions-w10m.xml:$(TARGET_COPY_OUT_SYSTEM)/etc/default-permissions/default-permissions-w10m.xml \
+    vendor/w10m/media/bootanimation.zip:$(TARGET_COPY_OUT_SYSTEM)/media/bootanimation.zip
 
 # TrebleDroid MediaTek IMS (5G / VoLTE) & Optical UDFPS pOLED properties
 PRODUCT_SYSTEM_DEFAULT_PROPERTIES += \
