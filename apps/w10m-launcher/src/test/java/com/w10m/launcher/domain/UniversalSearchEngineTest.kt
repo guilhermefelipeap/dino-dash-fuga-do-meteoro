@@ -87,4 +87,43 @@ class UniversalSearchEngineTest {
         assertEquals(SearchCategory.WEB, sections.first().category)
         assertTrue(sections.first().items.first().title.contains("windows 10 mobile"))
     }
+
+    @Test
+    fun `rank respects searchTarget modes universal apps and web`() {
+        val universal = UniversalSearchEngine.rank(
+            query = "camera",
+            apps = sampleApps,
+            contacts = sampleContacts,
+            settings = sampleSettings,
+            searchTarget = "universal"
+        )
+        assertEquals(
+            listOf(SearchCategory.APPS, SearchCategory.SETTINGS, SearchCategory.WEB),
+            universal.map { it.category }
+        )
+
+        val appsOnly = UniversalSearchEngine.rank(
+            query = "camera",
+            apps = sampleApps,
+            contacts = sampleContacts,
+            settings = sampleSettings,
+            searchTarget = "apps"
+        )
+        assertEquals(listOf(SearchCategory.APPS), appsOnly.map { it.category })
+        assertEquals(
+            listOf("app_cam", "app_cam_roll", "app_supercam"),
+            appsOnly.first().items.map { it.id }
+        )
+
+        val webOnly = UniversalSearchEngine.rank(
+            query = "camera",
+            apps = sampleApps,
+            contacts = sampleContacts,
+            settings = sampleSettings,
+            searchTarget = "web"
+        )
+        assertEquals(listOf(SearchCategory.WEB), webOnly.map { it.category })
+        assertEquals(1, webOnly.first().items.size)
+        assertTrue(webOnly.first().items.first().payload.contains("camera"))
+    }
 }

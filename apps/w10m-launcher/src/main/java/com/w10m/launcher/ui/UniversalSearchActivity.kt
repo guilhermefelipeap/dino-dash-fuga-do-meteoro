@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Apps
@@ -49,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -75,6 +78,7 @@ class UniversalSearchActivity : ComponentActivity() {
             W10mTheme(state = themeState) {
                 UniversalSearchScreen(
                     initialQuery = initialQuery,
+                    searchTarget = themeState.searchTarget,
                     apps = apps,
                     contacts = contacts,
                     settings = settings,
@@ -194,6 +198,7 @@ class UniversalSearchActivity : ComponentActivity() {
 @Composable
 private fun UniversalSearchScreen(
     initialQuery: String,
+    searchTarget: String,
     apps: List<SearchItem>,
     contacts: List<SearchItem>,
     settings: List<SearchItem>,
@@ -201,13 +206,27 @@ private fun UniversalSearchScreen(
     onBack: () -> Unit
 ) {
     var query by remember { mutableStateOf(initialQuery) }
-    val sections: List<SearchSection> = remember(query, apps, contacts, settings) {
+    val normalizedTarget = remember(searchTarget) {
+        UniversalSearchEngine.normalizeSearchTarget(searchTarget)
+    }
+    val sections: List<SearchSection> = remember(query, apps, contacts, settings, normalizedTarget) {
         UniversalSearchEngine.rank(
             query = query,
             apps = apps,
             contacts = contacts,
-            settings = settings
+            settings = settings,
+            searchTarget = normalizedTarget
         )
+    }
+    val placeholderText = when (normalizedTarget) {
+        UniversalSearchEngine.TARGET_APPS -> "Search installed apps"
+        UniversalSearchEngine.TARGET_WEB -> "Search the web"
+        else -> "Search apps, contacts, settings, web"
+    }
+    val emptyDescription = when (normalizedTarget) {
+        UniversalSearchEngine.TARGET_APPS -> "Type to search installed apps on your device."
+        UniversalSearchEngine.TARGET_WEB -> "Type a query and press Search to open it in your installed browser."
+        else -> "Type to search installed apps, contacts, system settings, or hand off to your installed browser."
     }
 
     Column(
@@ -249,7 +268,7 @@ private fun UniversalSearchScreen(
                 Box(modifier = Modifier.weight(1f)) {
                     if (query.isEmpty()) {
                         Text(
-                            text = "Search apps, contacts, settings, web",
+                            text = placeholderText,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -258,6 +277,19 @@ private fun UniversalSearchScreen(
                         value = query,
                         onValueChange = { query = it },
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(
+                            onSearch = {
+                                val targetItem = if (normalizedTarget == UniversalSearchEngine.TARGET_WEB) {
+                                    UniversalSearchEngine.buildWebSearchItem(query)
+                                } else {
+                                    sections.firstOrNull()?.items?.firstOrNull()
+                                }
+                                if (targetItem != null) {
+                                    onSelect(targetItem)
+                                }
+                            }
+                        ),
                         textStyle = TextStyle(
                             color = MaterialTheme.colorScheme.onSurface,
                             fontSize = 15.sp
@@ -295,7 +327,7 @@ private fun UniversalSearchScreen(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Type to search installed apps, contacts, system settings, or hand off to your installed browser.",
+                    text = emptyDescription,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

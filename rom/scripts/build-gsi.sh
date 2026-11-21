@@ -182,11 +182,17 @@ build_system_image() {
   fi
 
   log "Sourcing AOSP build environment and selecting ${LUNCH_TARGET}..."
+  set +e
   set +u
   # shellcheck disable=SC1091
   source build/envsetup.sh
   lunch "${LUNCH_TARGET}"
+  local lunch_rc=$?
   set -u
+  set -e
+  if (( lunch_rc != 0 )); then
+    die "lunch '${LUNCH_TARGET}' failed with exit code ${lunch_rc}."
+  fi
 
   log "Building systemimage (jobs=${JOBS})..."
   m -j"${JOBS}" systemimage

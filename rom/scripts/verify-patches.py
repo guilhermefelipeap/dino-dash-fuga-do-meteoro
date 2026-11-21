@@ -17,6 +17,7 @@ EXPECTED_PATCHES = [
     PATCHES_DIR / "frameworks_base" / "0003-w10m-navbar-search-assist-button.patch",
     PATCHES_DIR / "frameworks_base" / "0004-w10m-top-volume-and-slide-shutdown.patch",
     PATCHES_DIR / "packages_apps_Launcher3" / "0001-w10m-recents-horizontal-close-button.patch",
+    PATCHES_DIR / "packages_apps_Launcher3" / "0002-w10m-remove-home-category-from-quickstep.patch",
 ]
 
 HUNK_HEADER_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
@@ -135,6 +136,8 @@ def verify_patch_semantics(patch_path: Path, text: str, errors: list[str]) -> No
             errors.append(f"{rel}: must target packages/SystemUI/ files")
         if "Intent.ACTION_ASSIST" not in text:
             errors.append(f"{rel}: must dispatch Intent.ACTION_ASSIST")
+        if "onBackLongClick" not in text or "toggleRecentApps" not in text:
+            errors.append(f"{rel}: must bind Back-button long-press (onBackLongClick) to toggleRecentApps")
 
     elif name == "0004-w10m-top-volume-and-slide-shutdown.patch":
         if "packages/SystemUI/" not in text:
@@ -151,6 +154,12 @@ def verify_patch_semantics(patch_path: Path, text: str, errors: list[str]) -> No
             )
         if not any(tok in lower for tok in ("close", "dismiss")):
             errors.append(f"{rel}: must add top-right X close/dismiss button")
+
+    elif name == "0002-w10m-remove-home-category-from-quickstep.patch":
+        if "AndroidManifest.xml" not in text:
+            errors.append(f"{rel}: must target Launcher3QuickStep AndroidManifest.xml")
+        if "android.intent.category.HOME" not in text:
+            errors.append(f"{rel}: must remove android.intent.category.HOME from Launcher3QuickStep")
 
 
 def verify_readme(errors: list[str]) -> None:

@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: W10M GSI Project <w10m-gsi@local>
+Date: Sat, 21 Nov 2026 17:00:00 +0000
+Subject: [PATCH 2/2] w10m: remove HOME category from Launcher3QuickStep AndroidManifest.xml
+
+Keeps Launcher3QuickStep installed in system.img as the Quickstep
+Recents provider while removing android.intent.category.HOME so
+W10mLauncher is the sole HOME launcher without a resolver prompt.
+
+Change-Id: Iw10m0002removehomecategoryfromquickstep
+---
+ AndroidManifest.xml | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/AndroidManifest.xml b/AndroidManifest.xml
+index 1a2b3c4d5e6f..6f5e4d3c2b1a 100644
+--- a/AndroidManifest.xml
++++ b/AndroidManifest.xml
+@@ -42,12 +42,12 @@
+         <activity
+             android:name="com.android.launcher3.Launcher"
+             android:launchMode="singleTask"
+             android:clearTaskOnLaunch="true"
+             android:stateNotNeeded="true"
+             android:exported="true">
+             <intent-filter>
+                 <action android:name="android.intent.action.MAIN" />
+-                <category android:name="android.intent.category.HOME" />
++                <!-- W10M: HOME category removed so W10mLauncher is sole HOME while Launcher3QuickStep provides Recents -->
+                 <category android:name="android.intent.category.DEFAULT" />
+                 <category android:name="android.intent.category.MONKEY" />
+             </intent-filter>
+-- 
+2.47.0

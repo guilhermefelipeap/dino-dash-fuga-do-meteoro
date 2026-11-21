@@ -71,3 +71,4 @@ foreach ($Entry in $AppMap.GetEnumerator()) {
 }
 
 Write-Host "[DONE] Exported all $($AppMap.Count) W10M APKs ($Variant)."
+Write-Host "[INFO] AOSP signs imported APKs with certificate: `"platform`" during 'm systemimage' (Android.bp)."

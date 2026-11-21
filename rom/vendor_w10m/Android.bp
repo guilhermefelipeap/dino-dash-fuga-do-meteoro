@@ -7,11 +7,10 @@
 android_app_import {
     name: "W10mLauncher",
     apk: "prebuilts/W10mLauncher/W10mLauncher.apk",
-    presigned: true,
+    certificate: "platform",
     privileged: true,
     overrides: [
         "Launcher3",
-        "Launcher3QuickStep",
         "Home",
     ],
     dex_preopt: {
@@ -22,7 +21,7 @@ android_app_import {
 android_app_import {
     name: "W10mSettings",
     apk: "prebuilts/W10mSettings/W10mSettings.apk",
-    presigned: true,
+    certificate: "platform",
     privileged: true,
     dex_preopt: {
         enabled: false,
@@ -32,7 +31,7 @@ android_app_import {
 android_app_import {
     name: "W10mPhonePeople",
     apk: "prebuilts/W10mPhonePeople/W10mPhonePeople.apk",
-    presigned: true,
+    certificate: "platform",
     privileged: true,
     overrides: [
         "Dialer",
@@ -45,7 +44,7 @@ android_app_import {
 android_app_import {
     name: "W10mMessages",
     apk: "prebuilts/W10mMessages/W10mMessages.apk",
-    presigned: true,
+    certificate: "platform",
     privileged: true,
     overrides: [
         "Messaging",
@@ -58,7 +57,7 @@ android_app_import {
 android_app_import {
     name: "W10mClockWeather",
     apk: "prebuilts/W10mClockWeather/W10mClockWeather.apk",
-    presigned: true,
+    certificate: "platform",
     privileged: true,
     overrides: [
         "DeskClock",
@@ -71,7 +70,7 @@ android_app_import {
 android_app_import {
     name: "W10mCalculator",
     apk: "prebuilts/W10mCalculator/W10mCalculator.apk",
-    presigned: true,
+    certificate: "platform",
     privileged: true,
     overrides: [
         "ExactCalculator",
@@ -84,7 +83,7 @@ android_app_import {
 android_app_import {
     name: "W10mFiles",
     apk: "prebuilts/W10mFiles/W10mFiles.apk",
-    presigned: true,
+    certificate: "platform",
     privileged: true,
     dex_preopt: {
         enabled: false,
@@ -94,7 +93,7 @@ android_app_import {
 android_app_import {
     name: "W10mPhotos",
     apk: "prebuilts/W10mPhotos/W10mPhotos.apk",
-    presigned: true,
+    certificate: "platform",
     privileged: true,
     overrides: [
         "Gallery2",

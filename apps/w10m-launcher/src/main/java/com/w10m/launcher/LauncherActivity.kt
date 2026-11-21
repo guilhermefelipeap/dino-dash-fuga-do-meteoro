@@ -91,7 +91,7 @@ class LauncherActivity : ComponentActivity() {
         if (apps.isEmpty()) {
             return listOf(
                 AppTile(id = "default_phone", label = "Phone", size = TileSize.MEDIUM, packageName = "com.w10m.phone"),
-                AppTile(id = "default_sms", label = "Messaging", size = TileSize.MEDIUM, packageName = "com.w10m.messaging"),
+                AppTile(id = "default_sms", label = "Messaging", size = TileSize.MEDIUM, packageName = "com.w10m.messages"),
                 AppTile(id = "default_mail", label = "Mail", size = TileSize.WIDE, packageName = "com.w10m.mail"),
                 AppTile(id = "default_camera", label = "Camera", size = TileSize.MEDIUM, packageName = "com.w10m.camera"),
                 AppTile(id = "default_settings", label = "Settings", size = TileSize.MEDIUM, packageName = "com.w10m.settings")

@@ -45,7 +45,7 @@ EXPECTED_PACKAGES = [
 ]
 
 EXPECTED_OVERRIDES = {
-    "W10mLauncher": ["Launcher3", "Launcher3QuickStep", "Home"],
+    "W10mLauncher": ["Launcher3", "Home"],
     "W10mPhonePeople": ["Dialer"],
     "W10mMessages": ["Messaging"],
     "W10mClockWeather": ["DeskClock"],
@@ -177,8 +177,10 @@ def main() -> int:
         expected_apk = f"prebuilts/{mod}/{mod}.apk"
         if not re.search(rf'\bapk\s*:\s*"{re.escape(expected_apk)}"', body):
             errors.append(f"{mod} in Android.bp must declare apk: \"{expected_apk}\"")
-        if not re.search(r"\bpresigned\s*:\s*true\b", body):
-            errors.append(f"{mod} in Android.bp must declare presigned: true")
+        if not re.search(r'\bcertificate\s*:\s*"platform"', body):
+            errors.append(f'{mod} in Android.bp must declare certificate: "platform"')
+        if re.search(r"\bpresigned\s*:\s*true\b", body):
+            errors.append(f'{mod} in Android.bp must NOT declare presigned: true (use certificate: "platform")')
         if not re.search(r"\bprivileged\s*:\s*true\b", body):
             errors.append(f"{mod} in Android.bp must declare privileged: true")
         if not re.search(r"\bdex_preopt\s*:\s*\{\s*enabled\s*:\s*false\s*,?\s*\}", body, re.DOTALL):
@@ -188,6 +190,10 @@ def main() -> int:
             if actual_overrides != EXPECTED_OVERRIDES[mod]:
                 errors.append(
                     f"{mod} overrides mismatch: got {actual_overrides}, expected {EXPECTED_OVERRIDES[mod]}"
+                )
+            if mod == "W10mLauncher" and "Launcher3QuickStep" in actual_overrides:
+                errors.append(
+                    "W10mLauncher must NOT override Launcher3QuickStep (needed for Quickstep Recents)"
                 )
 
     # 3. Verify privapp-permissions-w10m.xml
