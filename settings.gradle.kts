@@ -23,3 +23,4 @@ rootProject.name = "WindowsPhoneLauncher"
 include(":app")
 include(":apps:core-ui")
 include(":apps:w10m-launcher")
+include(":apps:w10m-settings")
