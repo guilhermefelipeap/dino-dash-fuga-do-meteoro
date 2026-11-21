@@ -7,8 +7,11 @@ import android.content.SharedPreferences
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
+import android.os.Binder
+import android.os.Process
 import com.w10m.core.theme.W10mThemeContract
 import com.w10m.core.theme.W10mThemeState
+import java.util.Locale
 
 class W10mThemeProvider : ContentProvider() {
 
@@ -38,6 +41,7 @@ class W10mThemeProvider : ContentProvider() {
     override fun getType(uri: Uri): String = "vnd.android.cursor.dir/vnd.${W10mThemeContract.AUTHORITY}.theme"
 
     override fun insert(uri: Uri, values: ContentValues?): Uri? {
+        enforceSameUidWriteAccess()
         if (values == null) return null
         update(uri, values, null, null)
         return W10mThemeContract.CONTENT_URI
@@ -49,6 +53,7 @@ class W10mThemeProvider : ContentProvider() {
         selection: String?,
         selectionArgs: Array<out String>?
     ): Int {
+        enforceSameUidWriteAccess()
         val ctx = context ?: return 0
         if (values == null || values.size() == 0) return 0
 
@@ -71,6 +76,7 @@ class W10mThemeProvider : ContentProvider() {
     }
 
     override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int {
+        enforceSameUidWriteAccess()
         val ctx = context ?: return 0
         saveThemeState(ctx, W10mThemeState())
         return 1
@@ -120,8 +126,19 @@ class W10mThemeProvider : ContentProvider() {
             )
         }
 
+        fun enforceSameUidWriteAccess(
+            callingUid: Int = Binder.getCallingUid(),
+            ownUid: Int = Process.myUid()
+        ) {
+            if (callingUid != ownUid) {
+                throw SecurityException(
+                    "External UID $callingUid is not permitted to mutate ${W10mThemeContract.AUTHORITY}"
+                )
+            }
+        }
+
         fun formatHexColor(argb: Long): String {
-            return String.format("#%08X", argb and 0xFFFFFFFFL)
+            return String.format(Locale.US, "#%08X", argb and 0xFFFFFFFFL)
         }
     }
 }
