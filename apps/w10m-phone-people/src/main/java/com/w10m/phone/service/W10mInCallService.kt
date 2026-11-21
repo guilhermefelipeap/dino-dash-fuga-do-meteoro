@@ -2,6 +2,8 @@ package com.w10m.phone.service
 
 import android.content.Intent
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.telecom.Call
 import android.telecom.CallAudioState
 import android.telecom.InCallService
@@ -35,6 +37,7 @@ class W10mInCallService : InCallService() {
     }
 
     override fun onDestroy() {
+        cancelPendingDtmfStop()
         trackedCall?.let { runCatching { it.unregisterCallback(callCallback) } }
         trackedCall = null
         activeCallRef = WeakReference(null)
@@ -156,8 +159,15 @@ class W10mInCallService : InCallService() {
     }
 
     companion object {
+        private const val DTMF_TONE_DURATION_MS = 180L
+
         private val _uiState = MutableStateFlow<W10mCallUiState?>(null)
         val uiState: StateFlow<W10mCallUiState?> = _uiState.asStateFlow()
+
+        private val mainHandler = Handler(Looper.getMainLooper())
+
+        @Volatile
+        private var pendingDtmfStop: Runnable? = null
 
         @Volatile
         private var serviceRef: WeakReference<W10mInCallService> = WeakReference(null)
@@ -243,9 +253,21 @@ class W10mInCallService : InCallService() {
         fun playDtmfTone(digit: Char) {
             runCatching {
                 val call = activeCallRef.get() ?: return
-                call.playDtmfTone(digit)
+                cancelPendingDtmfStop()
                 call.stopDtmfTone()
+                call.playDtmfTone(digit)
+                val stopTask = Runnable {
+                    runCatching { activeCallRef.get()?.stopDtmfTone() }
+                    pendingDtmfStop = null
+                }
+                pendingDtmfStop = stopTask
+                mainHandler.postDelayed(stopTask, DTMF_TONE_DURATION_MS)
             }
+        }
+
+        private fun cancelPendingDtmfStop() {
+            pendingDtmfStop?.let { mainHandler.removeCallbacks(it) }
+            pendingDtmfStop = null
         }
     }
 }

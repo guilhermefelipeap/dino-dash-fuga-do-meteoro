@@ -70,7 +70,9 @@ import com.w10m.core.theme.W10mThemeState
 import com.w10m.core.ui.W10mAlphabetJumpOverlay
 import com.w10m.core.ui.W10mPivotHeader
 import com.w10m.phone.domain.CallStateReducer
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -132,7 +134,7 @@ class PhonePeopleActivity : ComponentActivity() {
                     hasContactsPermission = { hasPermission(Manifest.permission.READ_CONTACTS) },
                     hasCallPhonePermission = { hasPermission(Manifest.permission.CALL_PHONE) },
                     isDefaultDialer = { isDefaultDialerApp() },
-                    onRequestDefaultDialer = { requestDefaultDialerRole() },
+                    createDefaultDialerIntent = { buildDefaultDialerRoleIntent() },
                     loadCallLog = { queryCallLog() },
                     loadContacts = { queryContacts() },
                     onPlaceCall = { number -> placeCallSafely(number) }
@@ -168,27 +170,24 @@ class PhonePeopleActivity : ComponentActivity() {
         return telecom?.defaultDialerPackage == packageName
     }
 
-    private fun requestDefaultDialerRole() {
-        runCatching {
+    private fun buildDefaultDialerRoleIntent(): Intent? {
+        return runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val roleManager = getSystemService(RoleManager::class.java)
                 if (roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_DIALER) &&
                     !roleManager.isRoleHeld(RoleManager.ROLE_DIALER)
                 ) {
-                    @Suppress("DEPRECATION")
-                    startActivityForResult(
-                        roleManager.createRequestRoleIntent(RoleManager.ROLE_DIALER),
-                        REQ_ROLE_DIALER
-                    )
+                    roleManager.createRequestRoleIntent(RoleManager.ROLE_DIALER)
+                } else {
+                    null
                 }
             } else {
                 @Suppress("DEPRECATION")
-                val intent = Intent(TelecomManager.ACTION_CHANGE_DEFAULT_DIALER).apply {
+                Intent(TelecomManager.ACTION_CHANGE_DEFAULT_DIALER).apply {
                     putExtra(TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME, packageName)
                 }
-                startActivity(intent)
             }
-        }
+        }.getOrNull()
     }
 
     @SuppressLint("MissingPermission")
@@ -201,14 +200,40 @@ class PhonePeopleActivity : ComponentActivity() {
 
         // CRITICAL: Emergency numbers MUST NEVER be blocked by permission prompts.
         if (isEmergency) {
+            val telecom = getSystemService(TelecomManager::class.java)
             if (hasPermission(Manifest.permission.CALL_PHONE)) {
                 val placed = runCatching {
-                    val telecom = getSystemService(TelecomManager::class.java)
                     telecom?.placeCall(uri, Bundle())
                     telecom != null
                 }.getOrDefault(false)
                 if (placed) return true
             }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && telecom != null) {
+                val launchedEmergencyDialer = runCatching {
+                    val method = TelecomManager::class.java.getMethod(
+                        "createLaunchEmergencyDialerIntent",
+                        String::class.java
+                    )
+                    val emergencyIntent = method.invoke(telecom, normalized) as? Intent
+                    if (emergencyIntent != null) {
+                        startActivity(emergencyIntent)
+                        true
+                    } else {
+                        false
+                    }
+                }.getOrDefault(false)
+                if (launchedEmergencyDialer) return true
+            }
+            val launchedPlatformEmergency = runCatching {
+                val emergencyDialer = Intent("com.android.phone.EmergencyDialer.DIAL", uri)
+                if (packageManager.resolveActivity(emergencyDialer, 0) != null) {
+                    startActivity(emergencyDialer)
+                    true
+                } else {
+                    false
+                }
+            }.getOrDefault(false)
+            if (launchedPlatformEmergency) return true
             return runCatching {
                 val dialIntent = Intent(Intent.ACTION_DIAL, uri)
                 val externalHandler = packageManager.queryIntentActivities(dialIntent, 0)
@@ -241,9 +266,9 @@ class PhonePeopleActivity : ComponentActivity() {
         }.getOrDefault(false)
     }
 
-    private fun queryCallLog(): List<CallLogEntry> {
-        if (!hasPermission(Manifest.permission.READ_CALL_LOG)) return emptyList()
-        return runCatching {
+    private suspend fun queryCallLog(): List<CallLogEntry> = withContext(Dispatchers.IO) {
+        if (!hasPermission(Manifest.permission.READ_CALL_LOG)) return@withContext emptyList()
+        runCatching {
             val result = mutableListOf<CallLogEntry>()
             val projection = arrayOf(
                 CallLog.Calls._ID,
@@ -285,9 +310,9 @@ class PhonePeopleActivity : ComponentActivity() {
         }.getOrDefault(emptyList())
     }
 
-    private fun queryContacts(): List<ContactEntry> {
-        if (!hasPermission(Manifest.permission.READ_CONTACTS)) return emptyList()
-        return runCatching {
+    private suspend fun queryContacts(): List<ContactEntry> = withContext(Dispatchers.IO) {
+        if (!hasPermission(Manifest.permission.READ_CONTACTS)) return@withContext emptyList()
+        runCatching {
             val result = mutableListOf<ContactEntry>()
             val seen = mutableSetOf<String>()
             val projection = arrayOf(
@@ -324,10 +349,6 @@ class PhonePeopleActivity : ComponentActivity() {
             result.sortedBy { it.name.lowercase(Locale.getDefault()) }
         }.getOrDefault(emptyList())
     }
-
-    companion object {
-        private const val REQ_ROLE_DIALER = 4001
-    }
 }
 
 @Composable
@@ -339,9 +360,9 @@ private fun PhonePeopleRoot(
     hasContactsPermission: () -> Boolean,
     hasCallPhonePermission: () -> Boolean,
     isDefaultDialer: () -> Boolean,
-    onRequestDefaultDialer: () -> Unit,
-    loadCallLog: () -> List<CallLogEntry>,
-    loadContacts: () -> List<ContactEntry>,
+    createDefaultDialerIntent: () -> Intent?,
+    loadCallLog: suspend () -> List<CallLogEntry>,
+    loadContacts: suspend () -> List<ContactEntry>,
     onPlaceCall: (String) -> Boolean
 ) {
     val tabs = remember { listOf("histórico", "teclado", "pessoas") }
@@ -349,24 +370,37 @@ private fun PhonePeopleRoot(
     var dialedNumber by remember { mutableStateOf("") }
     var pendingCallNumber by remember { mutableStateOf<String?>(null) }
 
+    var defaultDialerHeld by remember { mutableStateOf(isDefaultDialer()) }
     var callLogGranted by remember { mutableStateOf(hasCallLogPermission()) }
     var contactsGranted by remember { mutableStateOf(hasContactsPermission()) }
     var callLogEntries by remember { mutableStateOf<List<CallLogEntry>>(emptyList()) }
     var contacts by remember { mutableStateOf<List<ContactEntry>>(emptyList()) }
     var showJumpOverlay by remember { mutableStateOf(false) }
 
+    val coroutineScope = rememberCoroutineScope()
+
+    val roleDialerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        defaultDialerHeld = isDefaultDialer()
+    }
+
     val callLogPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         callLogGranted = granted
-        if (granted) callLogEntries = loadCallLog()
+        if (granted) {
+            coroutineScope.launch { callLogEntries = loadCallLog() }
+        }
     }
 
     val contactsPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         contactsGranted = granted
-        if (granted) contacts = loadContacts()
+        if (granted) {
+            coroutineScope.launch { contacts = loadContacts() }
+        }
     }
 
     val callPhonePermissionLauncher = rememberLauncherForActivityResult(
@@ -407,7 +441,6 @@ private fun PhonePeopleRoot(
     }
 
     val peopleListState = rememberLazyListState()
-    val coroutineScope = rememberCoroutineScope()
     var peopleSearchQuery by remember { mutableStateOf("") }
     val groupedContacts = remember(contacts, peopleSearchQuery) {
         val query = peopleSearchQuery.trim().lowercase(Locale.getDefault())
@@ -429,12 +462,19 @@ private fun PhonePeopleRoot(
             .systemBarsPadding()
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            if (!isDefaultDialer()) {
+            if (!defaultDialerHeld) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(MaterialTheme.colorScheme.surface)
-                        .clickable(onClick = onRequestDefaultDialer)
+                        .clickable {
+                            val roleIntent = createDefaultDialerIntent()
+                            if (roleIntent != null) {
+                                runCatching { roleDialerLauncher.launch(roleIntent) }
+                            } else {
+                                defaultDialerHeld = isDefaultDialer()
+                            }
+                        }
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
