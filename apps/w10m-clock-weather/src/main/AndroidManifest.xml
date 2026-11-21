@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application
+        android:allowBackup="false"
+        android:label="Alarmes e Clima"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.W10mClockWeather">
+
+        <activity
+            android:name=".ui.ClockWeatherActivity"
+            android:exported="true"
+            android:label="Alarmes e Clima"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name=".receiver.AlarmRingReceiver"
+            android:exported="false" />
+    </application>
+</manifest>
