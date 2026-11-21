@@ -16,6 +16,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.w10m.clockweather.domain.AlarmSchedulerMath
 import com.w10m.clockweather.ui.ClockWeatherActivity
+import org.json.JSONArray
 import java.util.Locale
 
 class AlarmRingReceiver : BroadcastReceiver() {
@@ -83,16 +84,20 @@ class AlarmRingReceiver : BroadcastReceiver() {
             notificationManager.notify(alarmId, notification)
         }
 
-        if (repeatDays.isNotEmpty() && hour in 0..23 && minute in 0..59) {
-            scheduleNextAlarm(
-                context = context,
-                alarmId = alarmId,
-                label = label,
-                hour = hour,
-                minute = minute,
-                repeatDays = repeatDays,
-                minLeadMs = 60_000L
-            )
+        if (hour in 0..23 && minute in 0..59) {
+            if (repeatDays.isNotEmpty()) {
+                scheduleNextAlarm(
+                    context = context,
+                    alarmId = alarmId,
+                    label = label,
+                    hour = hour,
+                    minute = minute,
+                    repeatDays = repeatDays,
+                    minLeadMs = 60_000L
+                )
+            } else {
+                markOneShotAlarmDisabled(context, alarmId)
+            }
         }
     }
 
@@ -125,8 +130,32 @@ class AlarmRingReceiver : BroadcastReceiver() {
         const val EXTRA_ALARM_MINUTE = "alarm_minute"
         const val EXTRA_ALARM_REPEAT_DAYS = "alarm_repeat_days"
         const val CHANNEL_ID = "w10m_alarms"
+        const val PREFS_NAME = "w10m_clock_weather_prefs"
+        const val KEY_ALARMS_JSON = "alarms_json"
         private const val DEFAULT_ALARM_ID = 1001
         private const val DISMISS_REQUEST_OFFSET = 50_000
+
+        fun disableAlarmInJson(rawJson: String, alarmId: Int): String {
+            return runCatching {
+                val arr = JSONArray(rawJson)
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    if (obj.optInt("id", Int.MIN_VALUE) == alarmId) {
+                        obj.put("enabled", false)
+                    }
+                }
+                arr.toString()
+            }.getOrElse { rawJson }
+        }
+
+        private fun markOneShotAlarmDisabled(context: Context, alarmId: Int) {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val raw = prefs.getString(KEY_ALARMS_JSON, null) ?: return
+            val updated = disableAlarmInJson(raw, alarmId)
+            if (updated != raw) {
+                prefs.edit().putString(KEY_ALARMS_JSON, updated).apply()
+            }
+        }
 
         fun buildAlarmPendingIntent(
             context: Context,

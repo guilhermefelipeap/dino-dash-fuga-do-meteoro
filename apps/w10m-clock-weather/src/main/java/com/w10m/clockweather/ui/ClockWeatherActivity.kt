@@ -54,6 +54,8 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -113,6 +115,27 @@ private data class StopwatchLap(
     val totalMs: Long
 )
 
+private val StopwatchLapsSaver = listSaver<List<StopwatchLap>, Long>(
+    save = { laps ->
+        buildList(laps.size * 3) {
+            laps.forEach { lap ->
+                add(lap.number.toLong())
+                add(lap.splitMs)
+                add(lap.totalMs)
+            }
+        }
+    },
+    restore = { flat ->
+        buildList {
+            var i = 0
+            while (i + 2 < flat.size) {
+                add(StopwatchLap(flat[i].toInt(), flat[i + 1], flat[i + 2]))
+                i += 3
+            }
+        }
+    }
+)
+
 private val WORLD_CITIES = listOf(
     WorldCity("São Paulo", "America/Sao_Paulo"),
     WorldCity("Nova York", "America/New_York"),
@@ -150,7 +173,7 @@ class ClockWeatherActivity : ComponentActivity() {
         setContent {
             val scope = rememberCoroutineScope()
             var themeState by remember { mutableStateOf(W10mThemeState()) }
-            var selectedTab by remember { mutableIntStateOf(0) }
+            var selectedTab by rememberSaveable { mutableIntStateOf(0) }
 
             // Notifications permission state (API 33+)
             var hasNotificationPermission by remember {
@@ -164,24 +187,27 @@ class ClockWeatherActivity : ComponentActivity() {
 
             // Alarms state
             var alarms by remember { mutableStateOf<List<AlarmEntry>>(emptyList()) }
-            var showAddAlarmEditor by remember { mutableStateOf(false) }
+            var showAddAlarmEditor by rememberSaveable { mutableStateOf(false) }
 
-            // Stopwatch state
-            var stopwatchRunning by remember { mutableStateOf(false) }
-            var stopwatchAccumulatedMs by remember { mutableLongStateOf(0L) }
-            var stopwatchStartRealtime by remember { mutableLongStateOf(0L) }
-            var stopwatchDisplayMs by remember { mutableLongStateOf(0L) }
-            var stopwatchLaps by remember { mutableStateOf<List<StopwatchLap>>(emptyList()) }
+            // Stopwatch state (preserved across configuration changes)
+            var stopwatchRunning by rememberSaveable { mutableStateOf(false) }
+            var stopwatchAccumulatedMs by rememberSaveable { mutableLongStateOf(0L) }
+            var stopwatchStartRealtime by rememberSaveable { mutableLongStateOf(0L) }
+            var stopwatchDisplayMs by rememberSaveable { mutableLongStateOf(0L) }
+            var stopwatchLaps by rememberSaveable(stateSaver = StopwatchLapsSaver) {
+                mutableStateOf<List<StopwatchLap>>(emptyList())
+            }
 
-            // Timer state
-            var timerDurationMs by remember { mutableLongStateOf(5 * 60 * 1000L) }
-            var timerRemainingMs by remember { mutableLongStateOf(5 * 60 * 1000L) }
-            var timerRunning by remember { mutableStateOf(false) }
-            var timerEndRealtime by remember { mutableLongStateOf(0L) }
-            var timerFinished by remember { mutableStateOf(false) }
+            // Timer state (preserved across configuration changes)
+            var timerDurationMs by rememberSaveable { mutableLongStateOf(5 * 60 * 1000L) }
+            var timerRemainingMs by rememberSaveable { mutableLongStateOf(5 * 60 * 1000L) }
+            var timerRunning by rememberSaveable { mutableStateOf(false) }
+            var timerEndRealtime by rememberSaveable { mutableLongStateOf(0L) }
+            var timerFinished by rememberSaveable { mutableStateOf(false) }
 
             // Weather state
-            var selectedWeatherCityIndex by remember { mutableIntStateOf(0) }
+            var selectedWeatherCityIndex by rememberSaveable { mutableIntStateOf(0) }
+            var weatherCache by remember { mutableStateOf<Map<String, WeatherSnapshot>>(emptyMap()) }
             var weatherSnapshot by remember { mutableStateOf<WeatherSnapshot?>(null) }
             var weatherLoading by remember { mutableStateOf(false) }
             var weatherError by remember { mutableStateOf<String?>(null) }
@@ -230,13 +256,18 @@ class ClockWeatherActivity : ComponentActivity() {
             // Weather fetcher
             LaunchedEffect(selectedWeatherCityIndex, weatherRefreshTrigger) {
                 val city = WEATHER_CITIES[selectedWeatherCityIndex]
+                weatherSnapshot = weatherCache[city.name]
                 weatherLoading = true
                 weatherError = null
                 val result = OpenMeteoClient.fetch(city.lat, city.lon, city.name)
                 result.onSuccess { snapshot ->
+                    weatherCache = weatherCache + (city.name to snapshot)
                     weatherSnapshot = snapshot
                     weatherError = null
                 }.onFailure { err ->
+                    if (weatherSnapshot?.cityName != city.name) {
+                        weatherSnapshot = null
+                    }
                     weatherError = err.message ?: "Sem conexão com Open-Meteo"
                 }
                 weatherLoading = false
@@ -1327,12 +1358,9 @@ private fun triggerTimerFinishedNotification(context: Context) {
     context.sendBroadcast(intent)
 }
 
-private const val PREFS_NAME = "w10m_clock_weather_prefs"
-private const val KEY_ALARMS_JSON = "alarms_json"
-
 private fun loadAlarms(context: Context): List<AlarmEntry> {
-    val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-    val raw = prefs.getString(KEY_ALARMS_JSON, null)
+    val prefs = context.getSharedPreferences(AlarmRingReceiver.PREFS_NAME, Context.MODE_PRIVATE)
+    val raw = prefs.getString(AlarmRingReceiver.KEY_ALARMS_JSON, null)
     if (raw.isNullOrBlank()) {
         return listOf(
             AlarmEntry(
@@ -1388,8 +1416,8 @@ private fun saveAlarms(context: Context, alarms: List<AlarmEntry>) {
         }
         arr.put(obj)
     }
-    context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    context.getSharedPreferences(AlarmRingReceiver.PREFS_NAME, Context.MODE_PRIVATE)
         .edit()
-        .putString(KEY_ALARMS_JSON, arr.toString())
+        .putString(AlarmRingReceiver.KEY_ALARMS_JSON, arr.toString())
         .apply()
 }

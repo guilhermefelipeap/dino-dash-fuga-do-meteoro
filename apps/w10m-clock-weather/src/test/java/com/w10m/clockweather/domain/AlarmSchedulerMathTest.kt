@@ -1,7 +1,10 @@
 package com.w10m.clockweather.domain
 
 import com.w10m.clockweather.data.OpenMeteoClient
+import com.w10m.clockweather.receiver.AlarmRingReceiver
+import org.json.JSONArray
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.DayOfWeek
@@ -125,5 +128,22 @@ class AlarmSchedulerMathTest {
         assertEquals("2026-11-25", snapshot.dailyForecasts[4].dateIso)
         assertEquals(22.8, snapshot.dailyForecasts[4].tempMaxC, 0.001)
         assertEquals(15.4, snapshot.dailyForecasts[4].tempMinC, 0.001)
+    }
+
+    @Test
+    fun disableAlarmInJsonDisablesOnlyMatchingAlarmId() {
+        val raw = """
+            [
+              {"id": 1001, "hour": 7, "minute": 0, "label": "OneShot", "repeatDays": [], "enabled": true},
+              {"id": 1002, "hour": 8, "minute": 30, "label": "Daily", "repeatDays": [1,2,3,4,5], "enabled": true}
+            ]
+        """.trimIndent()
+
+        val updated = AlarmRingReceiver.disableAlarmInJson(raw, 1001)
+        val arr = JSONArray(updated)
+
+        assertEquals(2, arr.length())
+        assertFalse(arr.getJSONObject(0).getBoolean("enabled"))
+        assertTrue(arr.getJSONObject(1).getBoolean("enabled"))
     }
 }
