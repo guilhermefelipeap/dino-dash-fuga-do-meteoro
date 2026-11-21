@@ -21,3 +21,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "WindowsPhoneLauncher"
 include(":app")
+include(":apps:core-ui")
