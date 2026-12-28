@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- W10M flat sharp-corner geometry (0dp everywhere) -->
-    <dimen name="config_dialogCornerRadius">0dp</dimen>
-    <dimen name="config_buttonCornerRadius">0dp</dimen>
-    <dimen name="config_bottomDialogCornerRadius">0dp</dimen>
-    <dimen name="config_progressBarCornerRadius">0dp</dimen>
-    <dimen name="notification_corner_radius">0dp</dimen>
-</resources>

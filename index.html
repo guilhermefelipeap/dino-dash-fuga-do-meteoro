@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#140c1c" />
+  <title>Dino Dash: Fuga do Meteoro</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <div id="game-shell">
+      <canvas id="game-canvas" aria-label="Dino Dash: Fuga do Meteoro"></canvas>
+
+      <!-- Top HUD -->
+      <header id="hud-top" class="hidden">
+        <div class="hud-left">
+          <div class="stat-pill score-pill">
+            <span class="stat-label">PONTOS</span>
+            <span id="hud-score" class="stat-value">0</span>
+          </div>
+          <div class="stat-row-mini">
+            <span id="hud-distance" class="mini-badge">0m</span>
+            <span id="hud-amber" class="mini-badge amber-badge">◆ 0</span>
+            <span id="hud-combo" class="mini-badge combo-badge hidden">x1</span>
+          </div>
+        </div>
+
+        <div class="hud-center">
+          <div id="hud-biome" class="biome-pill">Selva Jurássica</div>
+          <div id="hud-powerups" class="powerup-strip"></div>
+        </div>
+
+        <div class="hud-right">
+          <button id="btn-mute" class="icon-btn" type="button" aria-label="Alternar som" title="Som">🔊</button>
+          <button id="btn-pause" class="icon-btn" type="button" aria-label="Pausar" title="Pausar">⏸</button>
+        </div>
+      </header>
+
+      <!-- Touch Controls Bar (Mobile-First) -->
+      <footer id="touch-controls" class="hidden">
+        <button id="btn-slide" class="ctrl-btn ctrl-slide" type="button" aria-label="Abaixar ou Queda Rápida">
+          <span class="ctrl-icon">▼</span>
+          <span class="ctrl-text">DESLIZAR</span>
+        </button>
+
+        <button id="btn-dash" class="ctrl-btn ctrl-dash" type="button" aria-label="Ativar Investida" disabled>
+          <div id="dash-fill" class="dash-fill"></div>
+          <span class="ctrl-icon">⚡</span>
+          <span id="dash-label" class="ctrl-text">FÚRIA 0%</span>
+        </button>
+
+        <button id="btn-jump" class="ctrl-btn ctrl-jump" type="button" aria-label="Pular">
+          <span class="ctrl-icon">▲</span>
+          <span class="ctrl-text">PULAR</span>
+        </button>
+      </footer>
+
+      <!-- Start / Menu Overlay -->
+      <section id="screen-menu" class="overlay">
+        <div class="card menu-card">
+          <div class="eyebrow">CONCEITO MOBILE RUNNER</div>
+          <h1 class="game-title">DINO DASH</h1>
+          <p class="game-subtitle">Fuga do Meteoro</p>
+
+          <div class="records-bar">
+            <div class="record-item">
+              <span class="record-label">RECORDE</span>
+              <span id="menu-best-score" class="record-val">0</span>
+            </div>
+            <div class="record-divider"></div>
+            <div class="record-item">
+              <span class="record-label">ÂMBAR TOTAL</span>
+              <span id="menu-total-amber" class="record-val amber-text">◆ 0</span>
+            </div>
+          </div>
+
+          <div class="section-heading">ESCOLHA SEU DINOSSAURO</div>
+          <div id="dino-selector" class="dino-grid">
+            <button class="dino-card selected" data-dino="rex" type="button">
+              <div class="dino-avatar rex-avatar">🦖</div>
+              <div class="dino-name">Rexy</div>
+              <div class="dino-role">Equilibrado</div>
+              <div class="dino-perk">Dash longo + 2x smash</div>
+            </button>
+            <button class="dino-card" data-dino="velo" type="button">
+              <div class="dino-avatar velo-avatar">🦎</div>
+              <div class="dino-name">Velo</div>
+              <div class="dino-role">Ágil</div>
+              <div class="dino-perk">Pulo alto + Fúria rápida</div>
+            </button>
+            <button class="dino-card" data-dino="trike" type="button">
+              <div class="dino-avatar trike-avatar">🦕</div>
+              <div class="dino-name">Trike</div>
+              <div class="dino-role">Tanque</div>
+              <div class="dino-perk">Escudo a cada bioma</div>
+            </button>
+          </div>
+
+          <button id="btn-start" class="primary-btn pulse" type="button">CORRER AGORA</button>
+
+          <div class="controls-hint">
+            <span>👆 Toque / Swipe ↑ Pular (x2)</span>
+            <span>👇 Swipe ↓ Deslizar / Queda</span>
+            <span>👉 Swipe → Investida</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section id="screen-pause" class="overlay hidden">
+        <div class="card compact-card">
+          <h2 class="overlay-title">PAUSADO</h2>
+          <p class="overlay-sub">O meteoro espera por você.</p>
+          <div class="btn-stack">
+            <button id="btn-resume" class="primary-btn" type="button">CONTINUAR</button>
+            <button id="btn-pause-restart" class="secondary-btn" type="button">REINICIAR</button>
+            <button id="btn-pause-menu" class="ghost-btn" type="button">TROCAR DINOSSAURO</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Over Overlay -->
+      <section id="screen-gameover" class="overlay hidden">
+        <div class="card compact-card">
+          <div id="new-record-badge" class="new-record hidden">★ NOVO RECORDE! ★</div>
+          <h2 class="overlay-title">EXTINÇÃO!</h2>
+          <p id="gameover-reason" class="overlay-sub">A onda de choque alcançou você.</p>
+
+          <div class="summary-grid">
+            <div class="summary-box">
+              <span class="summary-label">PONTUAÇÃO</span>
+              <span id="go-score" class="summary-val">0</span>
+            </div>
+            <div class="summary-box">
+              <span class="summary-label">DISTÂNCIA</span>
+              <span id="go-distance" class="summary-val">0m</span>
+            </div>
+            <div class="summary-box">
+              <span class="summary-label">ÂMBARES</span>
+              <span id="go-amber" class="summary-val amber-text">◆ 0</span>
+            </div>
+            <div class="summary-box">
+              <span class="summary-label">ESMAGADOS</span>
+              <span id="go-smashed" class="summary-val">0</span>
+            </div>
+          </div>
+
+          <div class="btn-stack">
+            <button id="btn-retry" class="primary-btn" type="button">CORRER DE NOVO</button>
+            <button id="btn-go-menu" class="secondary-btn" type="button">TROCAR DINOSSAURO</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
