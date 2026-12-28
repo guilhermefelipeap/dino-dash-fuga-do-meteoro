@@ -8,6 +8,7 @@ namespace DinoDash
         private const string KeyBestDistance = "DinoDash_BestDistance";
         private const string KeyTotalAmber = "DinoDash_TotalAmber";
         private const string KeySelectedDino = "DinoDash_SelectedDino";
+        private const string KeySelectedSkin = "DinoDash_SelectedSkin";
         private const string KeyMusicVol = "DinoDash_MusicVol";
         private const string KeySfxVol = "DinoDash_SfxVol";
         private const string KeyTouchButtons = "DinoDash_TouchButtons";
@@ -34,6 +35,12 @@ namespace DinoDash
         {
             get => Mathf.Clamp(PlayerPrefs.GetInt(KeySelectedDino, 0), 0, DinoPalette.Dinos.Length - 1);
             set { PlayerPrefs.SetInt(KeySelectedDino, Mathf.Clamp(value, 0, DinoPalette.Dinos.Length - 1)); PlayerPrefs.Save(); }
+        }
+
+        public static int SelectedSkin
+        {
+            get => Mathf.Clamp(PlayerPrefs.GetInt(KeySelectedSkin, 0), 0, DinoPalette.SkinNames.Length - 1);
+            set { PlayerPrefs.SetInt(KeySelectedSkin, Mathf.Clamp(value, 0, DinoPalette.SkinNames.Length - 1)); PlayerPrefs.Save(); }
         }
 
         public static float MusicVol

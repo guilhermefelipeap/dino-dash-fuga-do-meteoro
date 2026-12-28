@@ -14,7 +14,32 @@ namespace DinoDash
     {
         Rexy = 0,
         Velo = 1,
-        Trike = 2
+        Trike = 2,
+        Ankylo = 3,
+        Ptera = 4
+    }
+
+    public enum SkinId
+    {
+        Classic = 0,
+        Magma = 1,
+        Fossil = 2
+    }
+
+    public enum ClimateEvent
+    {
+        None = 0,
+        StormWind = 1,
+        AshRain = 2,
+        SeismicTremor = 3
+    }
+
+    public enum BossKind
+    {
+        None = 0,
+        ApexAlpha = 1,
+        Quetzalcoatlus = 2,
+        ColossoEruption = 3
     }
 
     public struct DinoSpec
@@ -31,6 +56,8 @@ namespace DinoDash
         public int SmashBonus;
         public bool StartsWithShield;
         public bool RegenShieldOnBiome;
+        public bool HasSeismicSlam;
+        public bool CanGlide;
     }
 
     public struct BiomeTheme
@@ -52,7 +79,6 @@ namespace DinoDash
 
     /// <summary>
     /// Single-source Art Bible palette for Dino Dash: Fuga do Meteoro (2.5D).
-    /// Every material, light, fog, particle, and UI element reads from this class.
     /// </summary>
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class DinoPalette
@@ -67,7 +93,7 @@ namespace DinoDash
             return new Color(1f, 0.5f, 0f, alpha);
         }
 
-        // Core Accents & UI Roles
+        // Core Accents & Species Colors
         public static readonly Color AmberGold = Hex("#FFB800");
         public static readonly Color AmberBright = Hex("#FFE380");
         public static readonly Color AccentOrange = Hex("#FF7A1A");
@@ -77,13 +103,15 @@ namespace DinoDash
         public static readonly Color EmeraldRex = Hex("#2EC97A");
         public static readonly Color CyanVelo = Hex("#2FB8E6");
         public static readonly Color OrangeTrike = Hex("#F28729");
+        public static readonly Color BronzeAnkylo = Hex("#C2B05B");
+        public static readonly Color CrimsonPtera = Hex("#F05252");
 
-        // UI Surfaces (Never default white/gray!)
+        // UI Surfaces
         public static readonly Color UiDeepNight = Hex("#120B1C");
         public static readonly Color UiPanel = Hex("#1B1229", 0.92f);
         public static readonly Color UiPill = Hex("#140D20", 0.80f);
         public static readonly Color UiCard = Hex("#261A38", 0.90f);
-        public static readonly Color UiCardSelected = Hex("#3D2818", 0.96f);
+        public static readonly Color UiCardSelected = Hex("#452D18", 0.97f);
         public static readonly Color UiBorder = Hex("#FFF3D6", 0.18f);
         public static readonly Color UiTextLight = Hex("#FFF8EB");
         public static readonly Color UiTextMuted = Hex("#C9BDD8");
@@ -93,6 +121,8 @@ namespace DinoDash
         public static readonly Color DustWarm = Hex("#E5C79B", 0.85f);
         public static readonly Color SmokeDark = Hex("#24131B", 0.90f);
         public static readonly Color ShockwaveCore = Hex("#FF5E1A", 0.92f);
+
+        public static readonly string[] SkinNames = { "CLÁSSICO", "MAGMA", "FÓSSIL" };
 
         public static readonly DinoSpec[] Dinos = new[]
         {
@@ -109,7 +139,9 @@ namespace DinoDash
                 DashDuration = 1.55f,
                 SmashBonus = 100,
                 StartsWithShield = false,
-                RegenShieldOnBiome = false
+                RegenShieldOnBiome = false,
+                HasSeismicSlam = false,
+                CanGlide = false
             },
             new DinoSpec
             {
@@ -124,7 +156,9 @@ namespace DinoDash
                 DashDuration = 1.20f,
                 SmashBonus = 60,
                 StartsWithShield = false,
-                RegenShieldOnBiome = false
+                RegenShieldOnBiome = false,
+                HasSeismicSlam = false,
+                CanGlide = false
             },
             new DinoSpec
             {
@@ -139,7 +173,43 @@ namespace DinoDash
                 DashDuration = 1.25f,
                 SmashBonus = 75,
                 StartsWithShield = true,
-                RegenShieldOnBiome = true
+                RegenShieldOnBiome = true,
+                HasSeismicSlam = false,
+                CanGlide = false
+            },
+            new DinoSpec
+            {
+                Id = DinoId.Ankylo,
+                Name = "Ankylo",
+                Role = "DEMOLIDOR",
+                Perk = "Onda sísmica no Slam",
+                PrimaryColor = BronzeAnkylo,
+                SpeedMult = 0.95f,
+                JumpMult = 0.98f,
+                FuryGainMult = 1.10f,
+                DashDuration = 1.30f,
+                SmashBonus = 120,
+                StartsWithShield = false,
+                RegenShieldOnBiome = false,
+                HasSeismicSlam = true,
+                CanGlide = false
+            },
+            new DinoSpec
+            {
+                Id = DinoId.Ptera,
+                Name = "Ptera",
+                Role = "AÉREO",
+                Perk = "Segure Pular p/ planar",
+                PrimaryColor = CrimsonPtera,
+                SpeedMult = 1.04f,
+                JumpMult = 1.06f,
+                FuryGainMult = 1.15f,
+                DashDuration = 1.25f,
+                SmashBonus = 70,
+                StartsWithShield = false,
+                RegenShieldOnBiome = false,
+                HasSeismicSlam = false,
+                CanGlide = true
             }
         };
 

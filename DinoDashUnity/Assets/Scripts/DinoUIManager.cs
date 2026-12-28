@@ -30,7 +30,8 @@ namespace DinoDash
         private TMP_Text _titlePromptText;
         private TMP_Text _menuBestText;
         private TMP_Text _menuAmberText;
-        private readonly Image[] _dinoCardBgs = new Image[3];
+        private TMP_Text _skinBtnLabel;
+        private readonly Image[] _dinoCardBgs = new Image[5];
 
         // HUD refs
         private TMP_Text _hudScoreText;
@@ -163,30 +164,32 @@ namespace DinoDash
             _menuBestText = MakeText("BestScore", recBar, "RECORDE: 0", 24, DinoPalette.UiTextLight, new Vector2(-125f, 0f), new Vector2(240f, 44f), FontStyles.Bold);
             _menuAmberText = MakeText("TotalAmber", recBar, "ÂMBAR: 0", 24, DinoPalette.AmberGold, new Vector2(125f, 0f), new Vector2(240f, 44f), FontStyles.Bold);
 
-            // Compact Bottom Character Selector + Play CTA (leaves full center clear for live 3D Dinosaur!)
-            var bottomDock = MakePanel("BottomDock", _titlePanel.transform, new Vector2(0.5f, 0.16f), new Vector2(0.5f, 0.16f), new Vector2(790f, 275f), DinoPalette.UiPanel);
-            MakeText("ChooseLabel", bottomDock, "ESCOLHA SEU DINOSSAURO", 18, DinoPalette.UiTextMuted, new Vector2(0f, 114f), new Vector2(520f, 26f), FontStyles.Bold);
+            // Compact Bottom Character Selector (All 5 Playable Dinos!) + Skin Toggle + Play CTA
+            var bottomDock = MakePanel("BottomDock", _titlePanel.transform, new Vector2(0.5f, 0.17f), new Vector2(0.5f, 0.17f), new Vector2(1010f, 290f), DinoPalette.UiPanel);
+            MakeText("ChooseLabel", bottomDock, "ESCOLHA SEU DINOSSAURO (5 ESPÉCIES)", 18, DinoPalette.UiTextMuted, new Vector2(0f, 122f), new Vector2(640f, 26f), FontStyles.Bold);
 
             for (int i = 0; i < DinoPalette.Dinos.Length; i++)
             {
                 int idx = i;
                 var spec = DinoPalette.Dinos[i];
-                float xPos = (i - 1) * 246f;
-                var cardRt = MakePanel($"DinoCard_{spec.Name}", bottomDock, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(228f, 112f), DinoPalette.UiCard);
-                cardRt.anchoredPosition = new Vector2(xPos, 36f);
+                float xPos = (i - 2) * 194f;
+                var cardRt = MakePanel($"DinoCard_{spec.Name}", bottomDock, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(182f, 114f), DinoPalette.UiCard);
+                cardRt.anchoredPosition = new Vector2(xPos, 42f);
                 _dinoCardBgs[i] = cardRt.GetComponent<Image>();
 
                 var btn = cardRt.gameObject.AddComponent<Button>();
                 btn.onClick.AddListener(() => _gm.SelectDino(idx));
 
-                MakeText("Name", cardRt, spec.Name.ToUpper(), 26, spec.PrimaryColor, new Vector2(0f, 30f), new Vector2(204f, 34f), FontStyles.Bold);
-                MakeText("Role", cardRt, spec.Role, 15, DinoPalette.AmberGold, new Vector2(0f, 2f), new Vector2(204f, 22f), FontStyles.Bold);
-                MakeText("Perk", cardRt, spec.Perk, 15, DinoPalette.UiTextMuted, new Vector2(0f, -26f), new Vector2(210f, 36f), FontStyles.Normal);
+                MakeText("Name", cardRt, spec.Name.ToUpper(), 24, spec.PrimaryColor, new Vector2(0f, 32f), new Vector2(170f, 32f), FontStyles.Bold);
+                MakeText("Role", cardRt, spec.Role, 13, DinoPalette.AmberGold, new Vector2(0f, 4f), new Vector2(170f, 20f), FontStyles.Bold);
+                MakeText("Perk", cardRt, spec.Perk, 13, DinoPalette.UiTextMuted, new Vector2(0f, -26f), new Vector2(172f, 36f), FontStyles.Normal);
             }
 
-            // Primary CORRER AGORA CTA
-            MakeButton("PlayBtn", bottomDock, "CORRER AGORA", DinoPalette.AmberGold, DinoPalette.UiTextDark, new Vector2(0f, -68f), new Vector2(480f, 68f), 32, () => _gm.StartRun());
-            _titlePromptText = MakeText("ControlsHint", bottomDock, "ESPAÇO / TOQUE: PULAR (x2)  •  ↓: DESLIZAR / SLAM  •  SHIFT / →: INVESTIDA", 16, DinoPalette.UiTextMuted, new Vector2(0f, -118f), new Vector2(760f, 26f), FontStyles.Bold);
+            // Skin Cycle Button + Primary CORRER AGORA CTA side-by-side
+            var skinBtn = MakeButton("SkinBtn", bottomDock, "SKIN: CLÁSSICO", DinoPalette.UiCard, DinoPalette.AmberBright, new Vector2(-265f, -66f), new Vector2(280f, 68f), 22, () => _gm.CycleSkin());
+            _skinBtnLabel = skinBtn.GetComponentInChildren<TMP_Text>();
+            MakeButton("PlayBtn", bottomDock, "CORRER AGORA", DinoPalette.AmberGold, DinoPalette.UiTextDark, new Vector2(145f, -66f), new Vector2(490f, 68f), 32, () => _gm.StartRun());
+            _titlePromptText = MakeText("ControlsHint", bottomDock, "ESPAÇO / TOQUE: PULAR (x2 / PLANAR)  •  ↓: DESLIZAR / SLAM  •  SHIFT / →: INVESTIDA", 16, DinoPalette.UiTextMuted, new Vector2(0f, -120f), new Vector2(960f, 26f), FontStyles.Bold);
         }
 
         private void BuildHudScreen(RectTransform root)
@@ -256,7 +259,7 @@ namespace DinoDash
             _dashBtn.onClick.AddListener(() => _gm.Player.RequestDash());
 
             var jumpBtn = MakeButton("BtnJump", _touchBar.transform, "▲ PULAR", DinoPalette.UiPill, DinoPalette.AmberBright, new Vector2(300f, 0f), new Vector2(260f, 96f), 24, null);
-            AddPointerDownUp(jumpBtn.gameObject, () => _gm.Player.RequestJump(), null);
+            AddPointerDownUp(jumpBtn.gameObject, () => _gm.Player.RequestJump(true), () => _gm.Player.ReleaseJumpHold());
         }
 
         private void BuildPauseScreen(RectTransform root)
@@ -376,6 +379,11 @@ namespace DinoDash
                 if (_dinoCardBgs[i] != null)
                     _dinoCardBgs[i].color = (i == sel) ? DinoPalette.UiCardSelected : DinoPalette.UiCard;
             }
+            if (_skinBtnLabel != null)
+            {
+                int sk = _gm != null && _gm.Player != null ? (int)_gm.Player.SelectedSkin : DinoSaveSystem.SelectedSkin;
+                _skinBtnLabel.text = $"SKIN: {DinoPalette.SkinNames[Mathf.Clamp(sk, 0, DinoPalette.SkinNames.Length - 1)]}";
+            }
         }
 
         private void RefreshTouchToggle()
@@ -403,10 +411,26 @@ namespace DinoDash
             if (showCombo) _hudComboText.text = $"COMBO x{_gm.Combo}";
 
             int bIdx = _gm.World != null ? _gm.World.CurrentBiomeIndex : 0;
-            _hudBiomeText.text = (_gm.World != null && _gm.World.IsBossChaseActive)
-                ? "⚠ APEX ALPHA!" : DinoPalette.Biomes[bIdx].Name;
+            if (_gm.World != null && _gm.World.IsBossChaseActive)
+            {
+                _hudBiomeText.text = _gm.World.ActiveBoss == BossKind.Quetzalcoatlus ? "⚠ QUETZALCOATLUS!"
+                    : _gm.World.ActiveBoss == BossKind.ColossoEruption ? "⚠ ERUPÇÃO DO COLOSSO!"
+                    : "⚠ APEX ALPHA!";
+            }
+            else if (_gm.World != null && _gm.World.ActiveClimate != ClimateEvent.None)
+            {
+                string clim = _gm.World.ActiveClimate == ClimateEvent.StormWind ? "VENTO FORTE"
+                    : _gm.World.ActiveClimate == ClimateEvent.AshRain ? "CHUVA DE CINZAS"
+                    : "TREMOR SÍSMICO";
+                _hudBiomeText.text = $"{DinoPalette.Biomes[bIdx].Name} • {clim}";
+            }
+            else
+            {
+                _hudBiomeText.text = DinoPalette.Biomes[bIdx].Name;
+            }
 
             string pu = "";
+            if (_gm.Player.IsGliding) pu += "[PLANANDO] ";
             if (_gm.Player.HasShield) pu += "[ESCUDO] ";
             if (_gm.Player.MagnetTimer > 0f) pu += $"[ÍMÃ {Mathf.CeilToInt(_gm.Player.MagnetTimer)}s] ";
             if (_gm.Player.FrenzyTimer > 0f) pu += $"[FRENESI {Mathf.CeilToInt(_gm.Player.FrenzyTimer)}s]";

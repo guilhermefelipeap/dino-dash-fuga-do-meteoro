@@ -215,15 +215,17 @@ namespace DinoDash.Editor
             worldMgr.PrefabBoulder = SpawnTemplate("Assets/Art/Models/Prop_Boulder.fbx", templatesRoot.transform, Vector3.one, Vector3.zero);
             worldMgr.PrefabRockPillar = SpawnTemplate("Assets/Art/Models/Env_RockPillar.fbx", templatesRoot.transform, Vector3.one, Vector3.zero);
             worldMgr.PrefabBridge = SpawnTemplate("Assets/Art/Models/Prop_Bridge.fbx", templatesRoot.transform, Vector3.one, Vector3.zero);
-            worldMgr.PrefabPterodactyl = SpawnTemplate("Assets/Art/Models/Enemy_Pterodactyl.fbx", templatesRoot.transform, Vector3.one * 0.95f, Vector3.zero);
+            worldMgr.PrefabPterodactyl = SpawnTemplate("Assets/Art/Models/Enemy_Pterodactyl.fbx", templatesRoot.transform, Vector3.one * 0.95f, new Vector3(0f, 180f, 0f));
             worldMgr.PrefabMeteor = SpawnTemplate("Assets/Art/Models/Hazard_Meteor.fbx", templatesRoot.transform, Vector3.one * 0.95f, Vector3.zero);
+            worldMgr.PrefabLavaGeyser = SpawnTemplate("Assets/Art/Models/Hazard_LavaGeyser.fbx", templatesRoot.transform, Vector3.one * 0.95f, Vector3.zero);
             worldMgr.PrefabAmber = SpawnTemplate("Assets/Art/Models/Prop_Amber.fbx", templatesRoot.transform, Vector3.one * 0.88f, Vector3.zero);
             worldMgr.PrefabEgg = SpawnTemplate("Assets/Art/Models/Prop_Egg.fbx", templatesRoot.transform, Vector3.one * 0.92f, Vector3.zero);
             worldMgr.PrefabPalmTree = SpawnTemplate("Assets/Art/Models/Env_PalmTree.fbx", templatesRoot.transform, Vector3.one, Vector3.zero);
             worldMgr.PrefabFossilRib = SpawnTemplate("Assets/Art/Models/Env_FossilRib.fbx", templatesRoot.transform, Vector3.one, Vector3.zero);
-            worldMgr.PrefabBossApex = SpawnTemplate("Assets/Art/Models/Boss_ApexAlpha.fbx", templatesRoot.transform, Vector3.one * 0.95f, Vector3.zero);
+            worldMgr.PrefabBossApex = SpawnTemplate("Assets/Art/Models/Boss_ApexAlpha.fbx", templatesRoot.transform, Vector3.one * 0.95f, new Vector3(0f, 180f, 0f));
+            worldMgr.PrefabBossQuetz = SpawnTemplate("Assets/Art/Models/Boss_Quetzalcoatlus.fbx", templatesRoot.transform, Vector3.one * 0.92f, new Vector3(0f, 180f, 0f));
 
-            // 5. Build Player Dinosaur Controller with all 3 real 3D playable models (Rexy, Velo, Trike)
+            // 5. Build Player Dinosaur Controller with ALL 5 real 3D playable species + Magma/Fossil Skins!
             var playerGo = new GameObject("DinoPlayer");
             var playerCtrl = playerGo.AddComponent<DinoPlayerController>();
             var visualPivot = new GameObject("VisualPivot").transform;
@@ -231,11 +233,25 @@ namespace DinoDash.Editor
             playerCtrl.VisualPivot = visualPivot;
 
             var rexyModel = SpawnPlayerModel("Assets/Art/Models/Rexy.fbx", visualPivot, "Model_Rexy", Vector3.one, new Vector3(0f, 180f, 0f));
-            var veloModel = SpawnPlayerModel("Assets/Art/Models/Velo.fbx", visualPivot, "Model_Velo", Vector3.one * 1.15f, Vector3.zero);
-            var trikeModel = SpawnPlayerModel("Assets/Art/Models/Trike.fbx", visualPivot, "Model_Trike", Vector3.one * 1.05f, Vector3.zero);
+            var veloModel = SpawnPlayerModel("Assets/Art/Models/Velo.fbx", visualPivot, "Model_Velo", Vector3.one * 1.15f, new Vector3(0f, 180f, 0f));
+            var trikeModel = SpawnPlayerModel("Assets/Art/Models/Trike.fbx", visualPivot, "Model_Trike", Vector3.one * 1.05f, new Vector3(0f, 180f, 0f));
+            var ankyloModel = SpawnPlayerModel("Assets/Art/Models/Ankylo.fbx", visualPivot, "Model_Ankylo", Vector3.one * 1.05f, new Vector3(0f, 180f, 0f));
+            var pteraModel = SpawnPlayerModel("Assets/Art/Models/Ptera.fbx", visualPivot, "Model_Ptera", Vector3.one * 1.02f, new Vector3(0f, 180f, 0f));
             veloModel.SetActive(false);
             trikeModel.SetActive(false);
-            playerCtrl.DinoModels = new[] { rexyModel, veloModel, trikeModel };
+            ankyloModel.SetActive(false);
+            pteraModel.SetActive(false);
+            playerCtrl.DinoModels = new[] { rexyModel, veloModel, trikeModel, ankyloModel, pteraModel };
+
+            var texMagma = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/tex_magma_skin.png");
+            var texFossilSkin = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/tex_fossil_skin.png");
+            var matSkinMagma = EnsureMaterial("Assets/Art/Materials/Mat_Skin_Magma.mat", litShader, Color.white, texMagma, Vector2.one);
+            matSkinMagma.EnableKeyword("_EMISSION");
+            matSkinMagma.SetColor("_EmissionColor", DinoPalette.FrenzyFlame * 0.55f);
+            EditorUtility.SetDirty(matSkinMagma);
+            var matSkinFossil = EnsureMaterial("Assets/Art/Materials/Mat_Skin_Fossil.mat", litShader, Color.white, texFossilSkin, Vector2.one);
+            playerCtrl.SkinMagmaMaterial = matSkinMagma;
+            playerCtrl.SkinFossilMaterial = matSkinFossil;
 
             // Translucent Shield Bubble (URP Unlit Transparent so Rexy stays crystal clear inside!)
             var shieldGo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -297,7 +313,7 @@ namespace DinoDash.Editor
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(scenePath, true) };
             AssetDatabase.SaveAssets();
 
-            return $"SCENE_BUILT_OK: {scenePath} (Models wired: Rexy, Velo, Trike + 11 props/enemies/boss)";
+            return $"SCENE_BUILT_OK: {scenePath} (Full Roster wired: Rexy, Velo, Trike, Ankylo, Ptera + Magma/Fossil Skins + ApexAlpha, Quetzalcoatlus, LavaGeyser + all props)";
         }
 
         private static GameObject SpawnTemplate(string fbxPath, Transform parent, Vector3 scale, Vector3 euler)

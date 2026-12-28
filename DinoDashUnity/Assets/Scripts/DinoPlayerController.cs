@@ -1,16 +1,21 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace DinoDash
 {
     /// <summary>
-    /// Responsive 2.5D Dinosaur Runner Controller with Coyote Time, Jump Buffer, Double Jump,
-    /// Slide/Fast-Fall Slam Bounce, Prehistoric Dash, Shield, Magnet, Frenzy, and procedural 3D stride animation.
+    /// Responsive 2.5D Dinosaur Runner Controller supporting all 5 playable species:
+    /// Rexy (Balanced/2x Smash), Velo (Agile/Fast Fury), Trike (Tank/Regen Shield),
+    /// Ankylo (Demolisher/Seismic Slam Shockwave), and Ptera (Aerial/Wing Glide),
+    /// plus Classic / Magma / Fossil skins and articulated wing/tail/leg animation!
     /// </summary>
     public class DinoPlayerController : MonoBehaviour
     {
-        [Header("Character Visual Roots (Assigned by Scene Builder)")]
-        public GameObject[] DinoModels; // 0 = Rexy, 1 = Velo, 2 = Trike
+        [Header("Character Visual Roots (0=Rexy, 1=Velo, 2=Trike, 3=Ankylo, 4=Ptera)")]
+        public GameObject[] DinoModels;
+        public Material SkinMagmaMaterial;
+        public Material SkinFossilMaterial;
         public Transform VisualPivot;
         public GameObject ShieldBubble;
         public ParticleSystem DustParticles;
@@ -21,6 +26,7 @@ namespace DinoDash
         public float Gravity = -36f;
         public float JumpVelocity = 15.6f;
         public float DoubleJumpVelocity = 13.8f;
+        public float GlideMaxFallSpeed = -2.8f;
         public float FastFallVelocity = -28f;
         public float SlamBounceVelocity = 14.8f;
         public float StandHeight = 1.75f;
@@ -30,12 +36,14 @@ namespace DinoDash
         // Live runtime state
         public DinoSpec ActiveSpec => DinoPalette.Dinos[_selectedDinoIndex];
         public int SelectedDinoIndex => _selectedDinoIndex;
+        public SkinId SelectedSkin => (SkinId)_selectedSkinIndex;
         public float VerticalY => transform.position.y;
         public float VerticalVelocity { get; private set; }
         public bool IsGrounded { get; private set; } = true;
         public bool IsSliding { get; private set; }
         public bool IsFastFalling { get; private set; }
-        public float Fury { get; private set; } // 0..100
+        public bool IsGliding { get; private set; }
+        public float Fury { get; private set; }
         public float DashTimer { get; private set; }
         public float FrenzyTimer { get; private set; }
         public float MagnetTimer { get; private set; }
@@ -45,14 +53,23 @@ namespace DinoDash
         public bool IsDashReady => Fury >= 100f && DashTimer <= 0f;
 
         private int _selectedDinoIndex;
+        private int _selectedSkinIndex;
         private int _jumpsLeft = 2;
         private float _coyoteTimer;
         private float _jumpBuffer;
         private float _slideTimer;
         private bool _slideHeld;
+        private bool _jumpHeld;
         private float _runCycle;
         private Vector3 _visualScale = Vector3.one;
         private float _currentXOffset;
+
+        // Cached original materials for Classic skin restoration + articulated transforms
+        private readonly Dictionary<Renderer, Material[]> _originalMaterials = new Dictionary<Renderer, Material[]>();
+        private Transform _pteraWingL;
+        private Transform _pteraWingR;
+        private Transform _ankyloTail;
+        private readonly List<Transform> _activeLegs = new List<Transform>();
 
         // Touch gesture tracking
         private bool _touchActive;
@@ -64,8 +81,25 @@ namespace DinoDash
         public void Initialize(DinoGameManager gm)
         {
             _gm = gm;
+            CacheOriginalMaterials();
             SelectDino(DinoSaveSystem.SelectedDino);
+            ApplySkin((SkinId)DinoSaveSystem.SelectedSkin);
             ResetForRun(false);
+        }
+
+        private void CacheOriginalMaterials()
+        {
+            _originalMaterials.Clear();
+            if (DinoModels == null) return;
+            for (int i = 0; i < DinoModels.Length; i++)
+            {
+                if (DinoModels[i] == null) continue;
+                foreach (var r in DinoModels[i].GetComponentsInChildren<Renderer>(true))
+                {
+                    if (!_originalMaterials.ContainsKey(r))
+                        _originalMaterials[r] = r.sharedMaterials;
+                }
+            }
         }
 
         public void SelectDino(int index)
@@ -73,12 +107,71 @@ namespace DinoDash
             _selectedDinoIndex = Mathf.Clamp(index, 0, DinoPalette.Dinos.Length - 1);
             DinoSaveSystem.SelectedDino = _selectedDinoIndex;
 
+            _pteraWingL = null;
+            _pteraWingR = null;
+            _ankyloTail = null;
+            _activeLegs.Clear();
+
             if (DinoModels != null)
             {
                 for (int i = 0; i < DinoModels.Length; i++)
                 {
-                    if (DinoModels[i] != null)
-                        DinoModels[i].SetActive(i == _selectedDinoIndex);
+                    if (DinoModels[i] == null) continue;
+                    bool active = (i == _selectedDinoIndex);
+                    DinoModels[i].SetActive(active);
+                    if (active)
+                        CacheArticulatedParts(DinoModels[i].transform);
+                }
+            }
+
+            ApplySkin((SkinId)_selectedSkinIndex);
+        }
+
+        private void CacheArticulatedParts(Transform root)
+        {
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == "Wing_L") _pteraWingL = t;
+                else if (t.name == "Wing_R") _pteraWingR = t;
+                else if (t.name == "TailPivot") _ankyloTail = t;
+                else if (t.name.StartsWith("Leg_") && !t.name.Contains("_Mesh") && !t.name.Contains("_Foot") && !t.name.Contains("_Shin"))
+                    _activeLegs.Add(t);
+            }
+        }
+
+        public void CycleSkin()
+        {
+            int next = (_selectedSkinIndex + 1) % DinoPalette.SkinNames.Length;
+            ApplySkin((SkinId)next);
+        }
+
+        public void ApplySkin(SkinId skin)
+        {
+            _selectedSkinIndex = (int)skin;
+            DinoSaveSystem.SelectedSkin = _selectedSkinIndex;
+
+            if (DinoModels == null || _selectedDinoIndex >= DinoModels.Length) return;
+            var activeModel = DinoModels[_selectedDinoIndex];
+            if (activeModel == null) return;
+
+            Material overrideMat = skin == SkinId.Magma ? SkinMagmaMaterial
+                : skin == SkinId.Fossil ? SkinFossilMaterial : null;
+
+            foreach (var r in activeModel.GetComponentsInChildren<Renderer>(true))
+            {
+                if (overrideMat == null)
+                {
+                    if (_originalMaterials.TryGetValue(r, out var orig))
+                        r.sharedMaterials = orig;
+                }
+                else
+                {
+                    // Preserve bright eyes/beaks/horns while applying Magma or Fossil skin to body/shell!
+                    string n = r.gameObject.name;
+                    if (n.Contains("Eye") || n.Contains("Tooth") || n.Contains("Claw")) continue;
+                    var mats = new Material[r.sharedMaterials.Length];
+                    for (int k = 0; k < mats.Length; k++) mats[k] = overrideMat;
+                    r.sharedMaterials = mats;
                 }
             }
         }
@@ -86,16 +179,18 @@ namespace DinoDash
         public void ResetForRun(bool playing)
         {
             var spec = ActiveSpec;
-            transform.position = new Vector3(0f, 0f, 0f);
+            transform.position = Vector3.zero;
             VerticalVelocity = 0f;
             IsGrounded = true;
             IsSliding = false;
             IsFastFalling = false;
+            IsGliding = false;
             _jumpsLeft = 2;
             _coyoteTimer = 0f;
             _jumpBuffer = 0f;
             _slideTimer = 0f;
             _slideHeld = false;
+            _jumpHeld = false;
             _currentXOffset = 0f;
             _visualScale = Vector3.one;
 
@@ -116,17 +211,25 @@ namespace DinoDash
             return new Bounds(center, new Vector3(HitboxWidth, h * 0.86f, 1.2f));
         }
 
-        public void RequestJump()
+        public void RequestJump(bool hold = false)
         {
             if (_gm == null || _gm.State != GameState.Playing) return;
+            if (hold) _jumpHeld = true;
             _jumpBuffer = 0.12f;
             TryConsumeJump();
+        }
+
+        public void ReleaseJumpHold()
+        {
+            _jumpHeld = false;
+            IsGliding = false;
         }
 
         public void RequestSlideOrFastFall(bool hold = false)
         {
             if (_gm == null || _gm.State != GameState.Playing) return;
             if (hold) _slideHeld = true;
+            IsGliding = false;
 
             if (!IsGrounded)
             {
@@ -252,8 +355,10 @@ namespace DinoDash
             var kb = Keyboard.current;
             if (kb != null)
             {
-                if (kb.spaceKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame || kb.wKey.wasPressedThisFrame)
-                    RequestJump();
+                bool jumpKeyPressed = kb.spaceKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame || kb.wKey.wasPressedThisFrame;
+                bool jumpKeyHeld = kb.spaceKey.isPressed || kb.upArrowKey.isPressed || kb.wKey.isPressed;
+                if (jumpKeyPressed) RequestJump(true);
+                else if (!jumpKeyHeld && _jumpHeld && !_touchActive) ReleaseJumpHold();
 
                 if (kb.downArrowKey.wasPressedThisFrame || kb.sKey.wasPressedThisFrame)
                     RequestSlideOrFastFall(true);
@@ -271,7 +376,6 @@ namespace DinoDash
             if (touch != null && touch.primaryTouch.press.isPressed)
             {
                 Vector2 pos = touch.primaryTouch.position.ReadValue();
-                // Ignore touches in bottom button bar region when buttons are visible
                 bool inBottomBar = DinoSaveSystem.ShowTouchButtons && pos.y < Screen.height * 0.16f;
                 if (!inBottomBar)
                 {
@@ -280,6 +384,8 @@ namespace DinoDash
                         _touchActive = true;
                         _touchStart = pos;
                         _touchGestureConsumed = false;
+                        // Holding touch in air enables Ptera glide!
+                        if (!IsGrounded && ActiveSpec.CanGlide) _jumpHeld = true;
                     }
                     else if (!_touchGestureConsumed)
                     {
@@ -296,7 +402,7 @@ namespace DinoDash
                         }
                         else if (delta.y > 55f)
                         {
-                            RequestJump();
+                            RequestJump(true);
                             _touchGestureConsumed = true;
                         }
                     }
@@ -305,8 +411,9 @@ namespace DinoDash
             else if (_touchActive)
             {
                 if (!_touchGestureConsumed)
-                    RequestJump();
+                    RequestJump(false);
                 _touchActive = false;
+                ReleaseJumpHold();
             }
         }
 
@@ -333,7 +440,6 @@ namespace DinoDash
                     IsSliding = false;
             }
 
-            // Passive fury gain
             if (DashTimer <= 0f)
                 AddFury(dt * 4.6f);
         }
@@ -341,12 +447,15 @@ namespace DinoDash
         private bool TryConsumeJump()
         {
             var spec = ActiveSpec;
+            float windBoost = (_gm.World != null && _gm.World.ActiveClimate == ClimateEvent.StormWind) ? 1.10f : 1.0f;
+
             if (IsGrounded || _coyoteTimer > 0f)
             {
                 IsSliding = false;
                 IsFastFalling = false;
+                IsGliding = false;
                 _slideTimer = 0f;
-                VerticalVelocity = JumpVelocity * spec.JumpMult;
+                VerticalVelocity = JumpVelocity * spec.JumpMult * windBoost;
                 IsGrounded = false;
                 _coyoteTimer = 0f;
                 _jumpsLeft = 1;
@@ -361,7 +470,7 @@ namespace DinoDash
                 IsSliding = false;
                 IsFastFalling = false;
                 _slideTimer = 0f;
-                VerticalVelocity = DoubleJumpVelocity * spec.JumpMult;
+                VerticalVelocity = DoubleJumpVelocity * spec.JumpMult * windBoost;
                 _jumpsLeft = 0;
                 _jumpBuffer = 0f;
                 _visualScale = new Vector3(0.82f, 1.26f, 0.86f);
@@ -375,10 +484,22 @@ namespace DinoDash
         private void TickPhysics(float dt)
         {
             float prevY = transform.position.y;
-            VerticalVelocity += Gravity * dt;
+
+            // Ptera Passive: Controlled Low-Gravity Wing Glide while holding Jump in air!
+            IsGliding = !IsGrounded && ActiveSpec.CanGlide && _jumpHeld && !IsFastFalling && VerticalVelocity < 0.8f;
+            if (IsGliding)
+            {
+                VerticalVelocity = Mathf.Max(GlideMaxFallSpeed, VerticalVelocity + Gravity * 0.25f * dt);
+                if (Random.value < dt * 10f)
+                    EmitBurst(DinoPalette.AmberBright, 1);
+            }
+            else
+            {
+                VerticalVelocity += Gravity * dt;
+            }
+
             float nextY = prevY + VerticalVelocity * dt;
 
-            // Check elevated High Road platforms (one-way landing when descending, unless fast-falling through)
             float floorY = 0f;
             if (!IsFastFalling && VerticalVelocity <= 0f && _gm.World != null)
             {
@@ -392,18 +513,29 @@ namespace DinoDash
                 if (!IsGrounded && VerticalVelocity < -8f)
                 {
                     bool wasSlam = IsFastFalling;
-                    _visualScale = wasSlam ? new Vector3(1.30f, 0.68f, 1.15f) : new Vector3(1.16f, 0.84f, 1.08f);
-                    EmitBurst(DinoPalette.DustWarm, wasSlam ? 14 : 6);
+                    _visualScale = wasSlam ? new Vector3(1.32f, 0.66f, 1.15f) : new Vector3(1.16f, 0.84f, 1.08f);
+                    EmitBurst(DinoPalette.DustWarm, wasSlam ? 16 : 6);
                     if (wasSlam)
                     {
                         DinoAudioManager.Instance?.PlaySlam();
-                        _gm.TriggerShake(0.22f);
+                        _gm.TriggerShake(ActiveSpec.HasSeismicSlam ? 0.42f : 0.22f);
+
+                        // Ankylo Passive: Seismic Tail-Club Shockwave shatters all nearby obstacles!
+                        if (ActiveSpec.HasSeismicSlam && _gm.World != null)
+                        {
+                            int smashed = _gm.World.TriggerSeismicSlamShockwave(transform.position.x, 5.4f);
+                            EmitBurst(DinoPalette.AmberGold, 24);
+                            _gm.SpawnCallout(transform.position + Vector3.up * 2.1f,
+                                smashed > 0 ? $"IMPACTO DE CLAVA! x{smashed}" : "ONDA SÍSMICA!",
+                                DinoPalette.BronzeAnkylo);
+                        }
                     }
                 }
                 nextY = floorY;
                 VerticalVelocity = 0f;
                 IsGrounded = true;
                 IsFastFalling = false;
+                IsGliding = false;
                 _jumpsLeft = 2;
             }
             else
@@ -411,7 +543,6 @@ namespace DinoDash
                 IsGrounded = false;
             }
 
-            // Smooth horizontal X feel offset (surges forward on Dash/Frenzy, slips slightly back on high tension)
             float targetX = IsSmashing ? 1.35f : Mathf.Lerp(0f, -0.75f, _gm.ShockwaveTension);
             _currentXOffset = Mathf.Lerp(_currentXOffset, targetX, dt * 6f);
             transform.position = new Vector3(_currentXOffset, nextY, 0f);
@@ -425,6 +556,7 @@ namespace DinoDash
             VisualPivot.localPosition = new Vector3(0f, Mathf.Sin(_runCycle * 0.5f) * 0.03f, 0f);
             VisualPivot.localScale = new Vector3(1f, breathe, 1f);
             VisualPivot.localRotation = Quaternion.Euler(0f, Mathf.Sin(_runCycle * 0.4f) * 8f, 0f);
+            AnimateArticulatedLimbs(dt, false);
         }
 
         private void AnimateRunning(float dt)
@@ -438,13 +570,44 @@ namespace DinoDash
             VisualPivot.localScale = _visualScale;
 
             float bobY = IsGrounded ? Mathf.Abs(Mathf.Sin(_runCycle)) * (IsSliding ? 0.04f : 0.16f) : 0f;
-            float pitchZ = IsGrounded
-                ? (IsSliding ? -18f : Mathf.Sin(_runCycle) * 5.5f - (IsSmashing ? 10f : 3f))
+            float pitchZ = IsGliding ? 6f
+                : IsGrounded ? (IsSliding ? -18f : Mathf.Sin(_runCycle) * 5.5f - (IsSmashing ? 10f : 3f))
                 : Mathf.Clamp(VerticalVelocity * 1.4f, -24f, 22f);
             float rollX = IsGrounded ? Mathf.Cos(_runCycle) * 4.5f : 0f;
 
             VisualPivot.localPosition = new Vector3(0f, bobY, 0f);
             VisualPivot.localRotation = Quaternion.Euler(rollX, 0f, pitchZ);
+            AnimateArticulatedLimbs(dt, true);
+        }
+
+        private void AnimateArticulatedLimbs(float dt, bool running)
+        {
+            // Ptera wings: gentle breathe in Title, energetic flap in jump/run, wide soar when Gliding!
+            if (_pteraWingL != null && _pteraWingR != null)
+            {
+                float flap = IsGliding ? 8f + Mathf.Sin(Time.time * 5f) * 4f
+                    : running ? Mathf.Sin(_runCycle * 1.15f) * (IsGrounded ? 20f : 38f)
+                    : Mathf.Sin(_runCycle * 1.1f) * 10f;
+                _pteraWingL.localRotation = Quaternion.Euler(flap, 0f, 0f);
+                _pteraWingR.localRotation = Quaternion.Euler(-flap, 0f, 0f);
+            }
+
+            // Ankylo tail club sway / slam swing
+            if (_ankyloTail != null)
+            {
+                float yaw = running ? Mathf.Sin(_runCycle * 0.9f) * 22f : Mathf.Sin(_runCycle * 0.8f) * 10f;
+                float pitch = IsFastFalling ? -28f : 0f;
+                _ankyloTail.localRotation = Quaternion.Euler(0f, yaw, pitch);
+            }
+
+            // Articulated legs swing
+            for (int i = 0; i < _activeLegs.Count; i++)
+            {
+                if (_activeLegs[i] == null) continue;
+                float phaseOffset = (i % 2 == 0) ? 0f : Mathf.PI;
+                float swing = running && IsGrounded ? Mathf.Sin(_runCycle + phaseOffset) * 24f : 0f;
+                _activeLegs[i].localRotation = Quaternion.Euler(0f, 0f, swing);
+            }
         }
 
         private void UpdateVisualAccessories()

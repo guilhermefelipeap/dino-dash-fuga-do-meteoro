@@ -123,6 +123,13 @@ namespace DinoDash
             UI?.RefreshTitleStats();
         }
 
+        public void CycleSkin()
+        {
+            DinoAudioManager.Instance?.PlayUiClick();
+            Player?.CycleSkin();
+            UI?.RefreshTitleStats();
+        }
+
         private void Update()
         {
             // Handle brief tactile hitstop on heavy rock smash
@@ -313,13 +320,17 @@ namespace DinoDash
                 Player.GrantShield(true);
         }
 
-        public void OnBossChaseSurvived()
+        public void OnBossChaseSurvived(BossKind boss)
         {
-            Score += 500;
+            int bonus = boss == BossKind.Quetzalcoatlus ? 650 : boss == BossKind.ColossoEruption ? 800 : 500;
+            Score += bonus;
             Player?.AddFury(50f);
             ShockwaveTension = 0.05f;
             DinoAudioManager.Instance?.PlayBiome();
-            SpawnCallout(new Vector3(0f, 3.5f, 0f), "SOBREVIVEU! +500", DinoPalette.AmberGold);
+            string msg = boss == BossKind.Quetzalcoatlus ? $"QUETZALCOATLUS DERROTADO! +{bonus}"
+                : boss == BossKind.ColossoEruption ? $"ERUPÇÃO SUPERADA! +{bonus}"
+                : $"APEX ALPHA DERROTADO! +{bonus}";
+            SpawnCallout(new Vector3(0f, 3.5f, 0f), msg, DinoPalette.AmberGold);
         }
 
         public void TriggerGameOver(ObstacleKind hitKind)
@@ -336,8 +347,9 @@ namespace DinoDash
                 ObstacleKind.Log => "Tropeçou no tronco e a onda de choque alcançou você!",
                 ObstacleKind.Boulder => "Colidiu com uma rocha jurássica!",
                 ObstacleKind.RockPillar => "Bateu no pilar de rocha!",
-                ObstacleKind.Pterodactyl => "Interceptado por um pterodáctilo!",
+                ObstacleKind.Pterodactyl => "Interceptado por um predador aéreo!",
                 ObstacleKind.Meteor => "Atingido por um fragmento do meteoro!",
+                ObstacleKind.LavaGeyser => "Queimado por um gêiser de lava!",
                 _ => "A onda de choque alcançou você!"
             };
 
