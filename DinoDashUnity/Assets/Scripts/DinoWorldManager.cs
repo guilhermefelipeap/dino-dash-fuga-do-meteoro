@@ -81,6 +81,7 @@ namespace DinoDash
 
         [Header("Terrain & Biome Materials")]
         public Renderer[] GroundTrackSegments;
+        public Renderer ValleyFloorRenderer;
         public Renderer[] FarMountainRenderers;
         public Texture2D[] BiomeGroundTextures;
         public Light KeyDirectionalLight;
@@ -295,11 +296,6 @@ namespace DinoDash
                 }
             }
             return count;
-        }
-
-        public void TriggerBossForTest(BossKind kind)
-        {
-            StartBossChase(kind);
         }
 
         public void TickWorld(float dt, float speed, bool isPlaying)
@@ -523,6 +519,7 @@ namespace DinoDash
                     targetX = -2.2f;
                     _gm.TriggerShake(0.34f);
                     DinoAudioManager.Instance?.PlaySlam();
+                    SpawnMeteorHazard();
                     _gm.SpawnCallout(new Vector3(-2.4f, 3.1f, 0f), "CUIDADO! INVESTIDA!", DinoPalette.AmberBright);
                 }
                 _bossX = Mathf.Lerp(_bossX, targetX, dt * 3.2f);
@@ -1034,6 +1031,11 @@ namespace DinoDash
                     if (t >= 0.45f && targetTex != null)
                         GroundTrackSegments[i].sharedMaterial.SetTexture("_BaseMap", targetTex);
                 }
+            }
+
+            if (ValleyFloorRenderer != null && ValleyFloorRenderer.sharedMaterial != null)
+            {
+                ValleyFloorRenderer.sharedMaterial.SetColor("_BaseColor", Color.Lerp(a.GroundHorizonColor, b.GroundHorizonColor, t));
             }
 
             if (FarMountainRenderers != null)

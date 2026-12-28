@@ -129,7 +129,9 @@ namespace DinoDash.Editor
             valleyGo.transform.SetParent(worldRoot.transform, false);
             valleyGo.transform.position = new Vector3(14f, -1.2f, 28f);
             valleyGo.transform.localScale = new Vector3(160f, 1.0f, 56f);
-            valleyGo.GetComponent<Renderer>().sharedMaterial = valleyMat;
+            var valleyRend = valleyGo.GetComponent<Renderer>();
+            valleyRend.sharedMaterial = valleyMat;
+            worldMgr.ValleyFloorRenderer = valleyRend;
 
             // Stylized smooth conical 3D volcano / mountain peaks along the horizon
             var coneMesh = CreateConeMesh(14, 1.0f, 0.16f, 1.0f);
@@ -225,6 +227,27 @@ namespace DinoDash.Editor
             worldMgr.PrefabBossApex = SpawnTemplate("Assets/Art/Models/Boss_ApexAlpha.fbx", templatesRoot.transform, Vector3.one * 0.95f, new Vector3(0f, 180f, 0f));
             worldMgr.PrefabBossQuetz = SpawnTemplate("Assets/Art/Models/Boss_Quetzalcoatlus.fbx", templatesRoot.transform, Vector3.one * 0.92f, new Vector3(0f, 180f, 0f));
 
+            // Assign crisp URP PBR materials to Palm fronds and sculpted Apex Alpha boss (avoids FBX Mix-node fallback)
+            var texMagma = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/tex_magma_skin.png");
+            var texFossilSkin = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/tex_fossil_skin.png");
+
+            var matPalmLeaf = EnsureMaterial("Assets/Art/Materials/Mat_PalmLeaf_URP.mat", litShader, DinoPalette.Hex("#47A856"), texJungle, Vector2.one);
+            if (worldMgr.PrefabPalmTree != null)
+            {
+                foreach (var r in worldMgr.PrefabPalmTree.GetComponentsInChildren<Renderer>(true))
+                    if (r.gameObject.name.Contains("Frond")) r.sharedMaterial = matPalmLeaf;
+            }
+
+            var matApexBody = EnsureMaterial("Assets/Art/Materials/Mat_ApexAlpha_URP.mat", litShader, DinoPalette.Hex("#A82028"), texMagma, Vector2.one);
+            matApexBody.EnableKeyword("_EMISSION");
+            matApexBody.SetColor("_EmissionColor", DinoPalette.Hex("#7A1208") * 0.95f);
+            EditorUtility.SetDirty(matApexBody);
+            if (worldMgr.PrefabBossApex != null)
+            {
+                foreach (var r in worldMgr.PrefabBossApex.GetComponentsInChildren<Renderer>(true))
+                    if (r.gameObject.name.Contains("Body")) r.sharedMaterial = matApexBody;
+            }
+
             // 5. Build Player Dinosaur Controller with ALL 5 real 3D playable species + Magma/Fossil Skins!
             var playerGo = new GameObject("DinoPlayer");
             var playerCtrl = playerGo.AddComponent<DinoPlayerController>();
@@ -243,8 +266,6 @@ namespace DinoDash.Editor
             pteraModel.SetActive(false);
             playerCtrl.DinoModels = new[] { rexyModel, veloModel, trikeModel, ankyloModel, pteraModel };
 
-            var texMagma = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/tex_magma_skin.png");
-            var texFossilSkin = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/tex_fossil_skin.png");
             var matSkinMagma = EnsureMaterial("Assets/Art/Materials/Mat_Skin_Magma.mat", litShader, Color.white, texMagma, Vector2.one);
             matSkinMagma.EnableKeyword("_EMISSION");
             matSkinMagma.SetColor("_EmissionColor", DinoPalette.FrenzyFlame * 0.55f);

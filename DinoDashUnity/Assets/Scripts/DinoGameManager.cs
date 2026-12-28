@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 using Unity.Cinemachine;
 
 namespace DinoDash
@@ -139,6 +140,22 @@ namespace DinoDash
                 if (_hitstopTimer <= 0f && State == GameState.Playing)
                     Time.timeScale = 1f;
                 return;
+            }
+
+            // Desktop keyboard shortcuts for instant Start / Retry / Resume
+            var kb = Keyboard.current;
+            if (kb != null)
+            {
+                if ((State == GameState.Title || State == GameState.Ended) && (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame))
+                {
+                    StartRun();
+                    return;
+                }
+                if (State == GameState.Paused && (kb.escapeKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame))
+                {
+                    TogglePause();
+                    return;
+                }
             }
 
             float dt = Time.deltaTime;
