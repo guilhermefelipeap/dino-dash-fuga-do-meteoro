@@ -9,9 +9,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 0}
+  m_Script: {fileID: 11500000, guid: 3b55e8d7d5e22a4449c9cdb0643dec4d, type: 3}
   m_Name: Mission_1
-  m_EditorClassIdentifier: Assembly-CSharp:DinoDash:MissionSO
+  m_EditorClassIdentifier: Assembly-CSharp::DinoDash.MissionSO
   MissionIndex: 1
   Title: "Colete 40 \xC2mbares"
   TargetAmount: 40

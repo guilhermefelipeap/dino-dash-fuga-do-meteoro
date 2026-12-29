@@ -100,7 +100,7 @@ namespace DinoDash.Editor
             var trackMat = EnsureMaterial("Assets/Art/Materials/Mat_TrackGround.mat", litShader, DinoPalette.Biomes[0].TrackTint, texJungle, new Vector2(3f, 24f));
             var curbMat = EnsureMaterial("Assets/Art/Materials/Mat_TrackCurb.mat", litShader, DinoPalette.Hex("#6B4226"), texCanyon, new Vector2(1f, 30f));
             var railMat = EnsureMaterial("Assets/Art/Materials/Mat_LaneRail.mat", litShader, DinoPalette.Hex("#3A2416"), null, Vector2.one);
-            var valleyMat = EnsureMaterial("Assets/Art/Materials/Mat_ValleyFloor.mat", litShader, DinoPalette.Biomes[0].GroundHorizonColor, null, Vector2.one);
+            var valleyMat = EnsureMaterial("Assets/Art/Materials/Mat_ValleyFloor.mat", litShader, Color.Lerp(DinoPalette.Biomes[0].GroundHorizonColor, DinoPalette.Biomes[0].TrackTint, 0.45f), texJungle, new Vector2(22f, 22f));
             var mountainMat = EnsureMaterial("Assets/Art/Materials/Mat_FarMountains.mat", litShader, DinoPalette.Biomes[0].MountainTint, null, Vector2.one);
 
             // Main 3-lane track running forward along +Z
@@ -328,6 +328,58 @@ namespace DinoDash.Editor
             gm.BiomeConfigs = biomeConfigs;
             gm.DailyMissions = missions;
 
+            // 8. Studio Juice (Claude-Code-Game-Studios polish): Contact Shadow, Speed Trail & Dynamic URP Volume
+            var shadowGo = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            shadowGo.name = "DinoContactShadow";
+            Object.DestroyImmediate(shadowGo.GetComponent<Collider>());
+            shadowGo.transform.position = new Vector3(0f, 0.03f, 0f);
+            shadowGo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            shadowGo.transform.localScale = new Vector3(1.65f, 2.2f, 1f);
+            var unlitShader = Shader.Find("Universal Render Pipeline/Unlit");
+            var shadowMat = EnsureMaterial("Assets/Art/Materials/Mat_ContactShadow.mat", unlitShader != null ? unlitShader : litShader, new Color(0.04f, 0.05f, 0.07f, 0.56f), softTex, Vector2.one);
+            shadowMat.SetFloat("_Surface", 1f);
+            shadowMat.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+            shadowMat.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+            shadowMat.SetInt("_ZWrite", 0);
+            shadowMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            shadowMat.renderQueue = 2950;
+            EditorUtility.SetDirty(shadowMat);
+            var shadowRend = shadowGo.GetComponent<Renderer>();
+            shadowRend.sharedMaterial = shadowMat;
+            shadowRend.shadowCastingMode = ShadowCastingMode.Off;
+
+            var trailGo = new GameObject("SpeedTrail");
+            trailGo.transform.SetParent(playerGo.transform, false);
+            trailGo.transform.localPosition = new Vector3(0f, 0.85f, -0.6f);
+            var trail = trailGo.AddComponent<TrailRenderer>();
+            trail.time = 0.28f;
+            trail.startWidth = 0.65f;
+            trail.endWidth = 0.05f;
+            trail.emitting = false;
+            var trailGrad = new Gradient();
+            trailGrad.SetKeys(
+                new[] { new GradientColorKey(DinoPalette.AmberBright, 0f), new GradientColorKey(DinoPalette.AccentOrange, 1f) },
+                new[] { new GradientAlphaKey(0.82f, 0f), new GradientAlphaKey(0f, 1f) }
+            );
+            trail.colorGradient = trailGrad;
+            var trailMat = EnsureMaterial("Assets/Art/Materials/Mat_SpeedTrail.mat", unlitShader != null ? unlitShader : litShader, Color.white, softTex, Vector2.one);
+            trailMat.SetFloat("_Surface", 1f);
+            trailMat.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+            trailMat.SetInt("_DstBlend", (int)BlendMode.One);
+            trailMat.SetInt("_ZWrite", 0);
+            trailMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            trailMat.renderQueue = 3010;
+            EditorUtility.SetDirty(trailMat);
+            trail.sharedMaterial = trailMat;
+
+            var juice = gmGo.AddComponent<DinoStudioJuice>();
+            juice.GameManager = gm;
+            juice.Player = playerCtrl;
+            juice.GlobalVolume = vol;
+            juice.ContactShadow = shadowGo.transform;
+            juice.ContactShadowRenderer = shadowRend;
+            juice.SpeedTrail = trail;
+
             string scenePath = "Assets/Scenes/DinoDashMain.unity";
             EditorSceneManager.SaveScene(scene, scenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(scenePath, true) };
@@ -427,6 +479,24 @@ namespace DinoDash.Editor
             var mat = EnsureMaterial($"Assets/Art/Materials/Mat_HY_{key}.mat", litShader, Color.white, tex0, Vector2.one);
             mat.SetFloat("_Smoothness", key == "Prop_Amber" ? 0.72f : 0.26f);
             mat.SetFloat("_Metallic", 0.04f);
+            mat.enableInstancing = true;
+
+            // Wire tangent-space normal map (*_tex_2.png) for crisp directional relief on scales/bark/rock
+            string nrmPath = $"Assets/Art/Textures/{key}_tex_2.png";
+            var nrmImp = AssetImporter.GetAtPath(nrmPath) as TextureImporter;
+            if (nrmImp != null && nrmImp.textureType != TextureImporterType.NormalMap)
+            {
+                nrmImp.textureType = TextureImporterType.NormalMap;
+                nrmImp.SaveAndReimport();
+            }
+            var texNrm = AssetDatabase.LoadAssetAtPath<Texture2D>(nrmPath);
+            if (texNrm != null)
+            {
+                mat.EnableKeyword("_NORMALMAP");
+                mat.SetTexture("_BumpMap", texNrm);
+                mat.SetFloat("_BumpScale", 0.75f);
+            }
+
             if (key == "Prop_Amber")
             {
                 mat.EnableKeyword("_EMISSION");
@@ -443,6 +513,7 @@ namespace DinoDash.Editor
             if (mat == null) { mat = new Material(shader); AssetDatabase.CreateAsset(mat, path); }
             mat.shader = shader;
             mat.SetColor("_BaseColor", color);
+            mat.enableInstancing = true;
             if (tex != null) { mat.SetTexture("_BaseMap", tex); mat.SetTextureScale("_BaseMap", tiling); }
             EditorUtility.SetDirty(mat);
             return mat;

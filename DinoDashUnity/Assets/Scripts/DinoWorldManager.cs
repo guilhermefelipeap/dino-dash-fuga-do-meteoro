@@ -1039,7 +1039,15 @@ namespace DinoDash
                 if (t >= 0.45f) TrackRenderer.sharedMaterial.SetTexture("_BaseMap", BiomeGroundTextures[idxB % BiomeGroundTextures.Length]);
             }
             if (ValleyFloorRenderer != null && ValleyFloorRenderer.sharedMaterial != null)
-                ValleyFloorRenderer.sharedMaterial.SetColor("_BaseColor", Color.Lerp(a.GroundHorizonColor, b.GroundHorizonColor, t));
+            {
+                Color valleyTint = Color.Lerp(
+                    Color.Lerp(a.GroundHorizonColor, a.TrackTint, 0.45f),
+                    Color.Lerp(b.GroundHorizonColor, b.TrackTint, 0.45f),
+                    t);
+                ValleyFloorRenderer.sharedMaterial.SetColor("_BaseColor", valleyTint);
+                if (BiomeGroundTextures != null && BiomeGroundTextures.Length > 0 && t >= 0.45f)
+                    ValleyFloorRenderer.sharedMaterial.SetTexture("_BaseMap", BiomeGroundTextures[idxB % BiomeGroundTextures.Length]);
+            }
             if (FarMountainRenderers != null)
             {
                 Color mt = Color.Lerp(a.MountainTint, b.MountainTint, t);

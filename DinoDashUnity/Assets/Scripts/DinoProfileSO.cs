@@ -22,26 +22,4 @@ namespace DinoDash
         public bool HasSeismicSlam;
         public bool CanGlide;
     }
-
-    [CreateAssetMenu(fileName = "BiomeConfig", menuName = "DinoDash/Biome Config")]
-    public class BiomeConfigSO : ScriptableObject
-    {
-        public string BiomeName;
-        public Color SkyTint;
-        public Color HorizonColor;
-        public Color FogColor;
-        public float FogDensity = 0.011f;
-        public Color SunColor;
-        public float SunIntensity = 1.35f;
-        public Texture2D TrackTexture;
-    }
-
-    [CreateAssetMenu(fileName = "MissionConfig", menuName = "DinoDash/Daily Mission")]
-    public class MissionSO : ScriptableObject
-    {
-        public int MissionIndex;
-        public string Title;
-        public int TargetAmount;
-        public int RewardAmber;
-    }
 }
