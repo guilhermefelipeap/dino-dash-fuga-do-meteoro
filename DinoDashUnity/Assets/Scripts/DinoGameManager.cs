@@ -244,7 +244,7 @@ namespace DinoDash
 
             if (State == GameState.Title)
             {
-                World?.TickWorld(dt, 3.5f, false);
+                World?.TickWorld(dt, 0f, false);
                 return;
             }
 

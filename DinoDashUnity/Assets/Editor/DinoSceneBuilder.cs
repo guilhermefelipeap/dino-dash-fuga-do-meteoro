@@ -116,12 +116,30 @@ namespace DinoDash.Editor
             var curbMat = EnsureMaterial("Assets/Art/Materials/Mat_TrackCurb.mat", litShader, DinoPalette.Hex("#6B4226"), texBridgeOrig != null ? texBridgeOrig : texCanyon, new Vector2(0.4f, 20f));
             var railMat = EnsureMaterial("Assets/Art/Materials/Mat_LaneRail.mat", litShader, DinoPalette.Hex("#2F1B0E"), null, Vector2.one);
 
-            // Permanent Glowing Molten Lava Sea below the bridge!
-            var valleyMat = EnsureMaterial("Assets/Art/Materials/Mat_ValleyFloor.mat", litShader, DinoPalette.Hex("#FF5E1A"), texLavaSea != null ? texLavaSea : texVolcanic, new Vector2(18f, 18f));
+            // Permanent Glowing Molten Lava Sea (Voronoi dark obsidian basalt + blazing orange-gold magma rivers!)
+            var texLavaEm = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/tex_lava_sea_emissive.png");
+            string lavaNrmPath = "Assets/Art/Textures/tex_lava_sea_nrm.png";
+            var lavaNrmImp = AssetImporter.GetAtPath(lavaNrmPath) as TextureImporter;
+            if (lavaNrmImp != null && lavaNrmImp.textureType != TextureImporterType.NormalMap)
+            {
+                lavaNrmImp.textureType = TextureImporterType.NormalMap;
+                lavaNrmImp.SaveAndReimport();
+            }
+            var texLavaNrm = AssetDatabase.LoadAssetAtPath<Texture2D>(lavaNrmPath);
+
+            var valleyMat = EnsureMaterial("Assets/Art/Materials/Mat_ValleyFloor.mat", litShader, Color.white, texLavaSea != null ? texLavaSea : texVolcanic, new Vector2(14f, 14f));
             valleyMat.EnableKeyword("_EMISSION");
-            valleyMat.SetTexture("_EmissionMap", texLavaSea != null ? texLavaSea : texVolcanic);
-            valleyMat.SetColor("_EmissionColor", DinoPalette.Hex("#FF4200") * 1.35f);
-            valleyMat.SetFloat("_Smoothness", 0.35f);
+            valleyMat.SetTexture("_EmissionMap", texLavaEm != null ? texLavaEm : texLavaSea);
+            valleyMat.SetTextureScale("_EmissionMap", new Vector2(14f, 14f));
+            valleyMat.SetColor("_EmissionColor", DinoPalette.Hex("#FF6A1A") * 2.2f);
+            if (texLavaNrm != null)
+            {
+                valleyMat.EnableKeyword("_NORMALMAP");
+                valleyMat.SetTexture("_BumpMap", texLavaNrm);
+                valleyMat.SetTextureScale("_BumpMap", new Vector2(14f, 14f));
+                valleyMat.SetFloat("_BumpScale", 0.9f);
+            }
+            valleyMat.SetFloat("_Smoothness", 0.30f);
             EditorUtility.SetDirty(valleyMat);
 
             var mountainMat = EnsureMaterial("Assets/Art/Materials/Mat_FarMountains.mat", litShader, DinoPalette.Biomes[0].MountainTint, null, Vector2.one);

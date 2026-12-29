@@ -322,12 +322,13 @@ namespace DinoDash
         private void SpawnSideScenery()
         {
             // Build continuous tiled 3D Main Bridge from natural-proportion original Hunyuan Prop_Bridge.fbx segments!
+            // Bridge plank deck top is at local Z=0.893 * scaleY(1.02) = 0.911 -> Y = -0.91f places wooden planks flush at Y=0.000!
             if (PrefabMainBridgeSegment != null)
             {
                 for (int i = 0; i < 24; i++)
                 {
                     float z = -10f + i * 6.35f;
-                    var seg = Instantiate(PrefabMainBridgeSegment, new Vector3(0f, -0.42f, z), PrefabMainBridgeSegment.transform.rotation, transform);
+                    var seg = Instantiate(PrefabMainBridgeSegment, new Vector3(0f, -0.91f, z), PrefabMainBridgeSegment.transform.rotation, transform);
                     seg.SetActive(true);
                     _bridgeDeckSegments.Add(seg.transform);
                 }
@@ -457,13 +458,18 @@ namespace DinoDash
 
         public void TickWorld(float dt, float speed, bool isPlaying)
         {
-            float scrollSpeed = isPlaying ? speed : 3.5f;
+            float scrollSpeed = isPlaying ? speed : 0f;
             _trackUvOffset += scrollSpeed * dt * 0.08f;
 
             if (TrackRenderer != null && TrackRenderer.sharedMaterial != null)
                 TrackRenderer.sharedMaterial.SetTextureOffset("_BaseMap", new Vector2(0f, _trackUvOffset));
             if (ValleyFloorRenderer != null && ValleyFloorRenderer.sharedMaterial != null)
-                ValleyFloorRenderer.sharedMaterial.SetTextureOffset("_BaseMap", new Vector2(Mathf.Sin(Time.time * 0.12f) * 0.15f, _trackUvOffset * 0.42f));
+            {
+                // Gentle molten lava drift even on Title; faster flow while running!
+                float lavaScroll = _trackUvOffset * 0.35f + Time.time * 0.015f;
+                ValleyFloorRenderer.sharedMaterial.SetTextureOffset("_BaseMap", new Vector2(Mathf.Sin(Time.time * 0.14f) * 0.08f, lavaScroll));
+                ValleyFloorRenderer.sharedMaterial.SetTextureOffset("_EmissionMap", new Vector2(Mathf.Sin(Time.time * 0.14f) * 0.08f, lavaScroll));
+            }
 
             // Scroll tiled 3D Hunyuan Main Bridge Deck segments seamlessly along -Z!
             for (int i = 0; i < _bridgeDeckSegments.Count; i++)
@@ -1073,9 +1079,8 @@ namespace DinoDash
             }
             if (ValleyFloorRenderer != null && ValleyFloorRenderer.sharedMaterial != null)
             {
-                // Permanent glowing Molten Lava Sea beneath the bridge!
-                Color lavaTint = Color.Lerp(DinoPalette.Hex("#FF5E1A"), DinoPalette.Hex("#FF3B0A"), Mathf.PingPong(t, 1f));
-                ValleyFloorRenderer.sharedMaterial.SetColor("_BaseColor", lavaTint);
+                // Preserve crisp obsidian crust + glowing magma contrast!
+                ValleyFloorRenderer.sharedMaterial.SetColor("_BaseColor", Color.white);
             }
             if (FarMountainRenderers != null)
             {
