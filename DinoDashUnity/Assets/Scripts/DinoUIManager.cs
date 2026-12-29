@@ -365,8 +365,8 @@ namespace DinoDash
 
             // Metagame Quick Strip (Missões | Incubadora | Desafio Diário)
             var metaRow = MakeRect("MetaRow", dock, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-470f, -94f), new Vector2(470f, -26f));
-            MakeSpriteButton("BtnMissions", metaRow, "MISSÕES", _sprStonePlaque, DinoPalette.UiStoneLight, DinoPalette.AmberBright, new Vector2(-316f, 0f), new Vector2(298f, 64f), 21, () => OpenMissions(true));
-            var incBtn = MakeSpriteButton("BtnIncubator", metaRow, "INCUBADORA (1)", _sprStonePlaque, DinoPalette.UiStoneLight, DinoPalette.EmeraldRex, new Vector2(0f, 0f), new Vector2(298f, 64f), 19, () => OpenIncubator(true));
+            MakeSpriteButton("BtnMissions", metaRow, "MISSÕES", _sprWoodCard, DinoPalette.UiStoneLight, DinoPalette.AmberBright, new Vector2(-316f, 0f), new Vector2(298f, 64f), 21, () => OpenMissions(true));
+            var incBtn = MakeSpriteButton("BtnIncubator", metaRow, "INCUBADORA (1)", _sprWoodCard, DinoPalette.UiStoneLight, DinoPalette.EmeraldRex, new Vector2(0f, 0f), new Vector2(298f, 64f), 19, () => OpenIncubator(true));
             _menuEggsBadge = incBtn.GetComponentInChildren<TMP_Text>();
             MakeSpriteButton("BtnDaily", metaRow, "DESAFIO DIÁRIO", _sprGoldCta, DinoPalette.AccentOrange, DinoPalette.UiTextLight, new Vector2(316f, 0f), new Vector2(298f, 64f), 20, () => _gm.StartRun(true));
 
@@ -405,7 +405,7 @@ namespace DinoDash
             }
 
             // Skin Selector Button
-            var skinBtn = MakeSpriteButton("SkinBtn", dock, "SKIN: CLÁSSICO", _sprStonePlaque, DinoPalette.UiStoneLight, DinoPalette.AmberBright, new Vector2(0f, -96f), new Vector2(920f, 58f), 21, () => _gm.CycleSkin());
+            var skinBtn = MakeSpriteButton("SkinBtn", dock, "SKIN: CLÁSSICO", _sprWoodCard, DinoPalette.UiStoneLight, DinoPalette.AmberBright, new Vector2(0f, -96f), new Vector2(920f, 58f), 21, () => _gm.CycleSkin());
             _skinBtnLabel = skinBtn.GetComponentInChildren<TMP_Text>();
 
             // Massive Glossy Amber-Gold Primary Play CTA (Nano Banana 3 Gold Button!)
@@ -437,7 +437,7 @@ namespace DinoDash
             _hudDistText = MakeText("DistVal", scorePill, "0 m", 22, DinoPalette.AmberBright, new Vector2(36f, -20f), new Vector2(188f, 30f), FontStyles.Bold, TextAlignmentOptions.Left);
             AddTextOutline(_hudDistText, DinoPalette.UiOutlineDark, 1.5f);
 
-            var amberPill = MakeSpritePanel("AmberPill", _hudPanel.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(236f, 70f), _sprStonePlaque, DinoPalette.UiStoneDark, true);
+            var amberPill = MakeSpritePanel("AmberPill", _hudPanel.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(236f, 66f), _sprWoodCard, DinoPalette.UiStoneDark, false);
             amberPill.pivot = new Vector2(0f, 1f);
             amberPill.anchoredPosition = new Vector2(18f, -124f);
             MakeIcon("HudAmbIco", amberPill, _sprIconAmber, new Vector2(-72f, 0f), new Vector2(46f, 46f));
@@ -483,7 +483,7 @@ namespace DinoDash
             pRt.anchorMin = new Vector2(1f, 1f); pRt.anchorMax = new Vector2(1f, 1f); pRt.pivot = new Vector2(1f, 1f);
             pRt.anchoredPosition = new Vector2(-18f, -16f);
 
-            var muteBtn = MakeSpriteButton("MuteBtn", _hudPanel.transform, "SOM", _sprStonePlaque, DinoPalette.UiStoneDark, DinoPalette.AmberBright, Vector2.zero, new Vector2(104f, 58f), 18, () =>
+            var muteBtn = MakeSpriteButton("MuteBtn", _hudPanel.transform, "SOM", _sprWoodCard, DinoPalette.UiStoneDark, DinoPalette.AmberBright, Vector2.zero, new Vector2(114f, 54f), 20, () =>
             {
                 DinoAudioManager.Instance?.ToggleMute();
                 UpdateMuteLabel();
@@ -988,18 +988,21 @@ namespace DinoDash
                     if (eq)
                     {
                         _shopDinoActionLabels[i].text = "✔ EQUIPADO";
-                        _shopDinoActionBgs[i].color = DinoPalette.UiCtaAmber;
+                        if (_sprGoldCta != null) { _shopDinoActionBgs[i].sprite = _sprGoldCta; _shopDinoActionBgs[i].color = Color.white; }
+                        else _shopDinoActionBgs[i].color = DinoPalette.UiCtaAmber;
                     }
                     else if (unl)
                     {
                         _shopDinoActionLabels[i].text = "EQUIPAR";
-                        _shopDinoActionBgs[i].color = DinoPalette.UiWood;
+                        if (_sprWoodCard != null) { _shopDinoActionBgs[i].sprite = _sprWoodCard; _shopDinoActionBgs[i].color = Color.white; }
+                        else _shopDinoActionBgs[i].color = DinoPalette.UiWood;
                     }
                     else
                     {
                         int cost = DinoSaveSystem.DinoAmberCosts[i];
                         _shopDinoActionLabels[i].text = $"DESBLOQUEAR\n{cost} ◆";
-                        _shopDinoActionBgs[i].color = DinoPalette.UiEmerald;
+                        if (_sprStonePlaque != null) { _shopDinoActionBgs[i].sprite = _sprStonePlaque; _shopDinoActionBgs[i].color = new Color(0.55f, 1f, 0.55f, 1f); }
+                        else _shopDinoActionBgs[i].color = DinoPalette.UiEmerald;
                     }
                 }
             }
@@ -1421,14 +1424,16 @@ namespace DinoDash
             _hudPowerupsText.text = pu;
 
             float f01 = Mathf.Clamp01(_gm.Player.Fury / 100f);
-            _furyFillImg.GetComponent<RectTransform>().anchorMax = new Vector2(f01, 1f);
+            _furyFillImg.GetComponent<RectTransform>().anchorMax = new Vector2(Mathf.Lerp(0.06f, 0.94f, f01), 0.86f);
             bool ready = _gm.Player.IsDashReady;
             bool active = _gm.Player.DashTimer > 0f;
             _dashBtn.interactable = ready;
-            _furyFillImg.color = (ready || active) ? DinoPalette.UiCtaAmberGlow : DinoPalette.UiCtaAmber;
-            _furyLabelText.color = (ready || active) ? DinoPalette.UiTextDark : DinoPalette.UiTextLight;
+            _furyFillImg.color = (ready || active)
+                ? new Color(1f, 0.95f, 0.55f, 0.48f)
+                : new Color(1f, 0.85f, 0.35f, 0.25f);
+            _furyLabelText.color = DinoPalette.UiTextLight;
             _furyLabelText.text = active ? "FÚRIA ATIVA!"
-                : ready ? "⚡ FÚRIA!" : $"FÚRIA {Mathf.FloorToInt(_gm.Player.Fury)}%";
+                : ready ? "FÚRIA!" : $"FÚRIA {Mathf.FloorToInt(_gm.Player.Fury)}%";
         }
 
         /// <summary>

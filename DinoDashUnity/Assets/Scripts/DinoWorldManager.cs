@@ -212,6 +212,7 @@ namespace DinoDash
 
         private GameObject RentObstacle(ObstacleKind kind)
         {
+            if (!_obsPools.ContainsKey(kind)) _obsPools[kind] = new Queue<GameObject>();
             if (_obsPools[kind].Count > 0)
             {
                 var pooled = _obsPools[kind].Dequeue();
@@ -251,6 +252,7 @@ namespace DinoDash
 
         private GameObject RentCollectible(CollectibleKind kind)
         {
+            if (!_colPools.ContainsKey(kind)) _colPools[kind] = new Queue<GameObject>();
             if (_colPools[kind].Count > 0)
             {
                 var pooled = _colPools[kind].Dequeue();
