@@ -425,6 +425,13 @@ namespace DinoDash
             SpawnCallout(new Vector3(0f, 3.0f, 6f), msg, DinoPalette.AmberGold);
         }
 
+        public void TriggerLavaFallGameOver()
+        {
+            TriggerGameOver(ObstacleKind.LavaGeyser);
+            LastGameOverReason = "Pulou para fora da ponte e caiu na lava incandescente!";
+            UI?.ShowGameOver();
+        }
+
         public void TriggerGameOver(ObstacleKind hitKind)
         {
             State = GameState.Ended;
@@ -436,7 +443,8 @@ namespace DinoDash
 
             LastGameOverReason = hitKind switch
             {
-                ObstacleKind.Log => "Tropeçou no tronco e o Apex Alpha alcançou você!",
+                ObstacleKind.Log => "Tropeçou no tronquinho e o Apex Alpha alcançou você!",
+                ObstacleKind.BoneBarrier => "Bateu nos ossos gigantes sobre a ponte!",
                 ObstacleKind.Boulder => "Colidiu com uma rocha jurássica!",
                 ObstacleKind.RockPillar => "Bateu no pilar de rocha!",
                 ObstacleKind.Pterodactyl => "Interceptado por um predador aéreo!",

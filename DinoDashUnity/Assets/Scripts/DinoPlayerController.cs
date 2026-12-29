@@ -11,7 +11,9 @@ namespace DinoDash
     /// </summary>
     public class DinoPlayerController : MonoBehaviour
     {
-        public const float LaneWidth = 2.65f;
+        public const float LaneWidth = 2.90f;
+        public const float BridgeHalfWidth = 4.75f;
+        public const float LavaDeathY = -2.65f;
 
         [Header("Real 3D Character Models (0=Rexy, 1=Velo, 2=Trike, 3=Ankylo, 4=Ptera)")]
         public GameObject[] DinoModels;
@@ -45,6 +47,7 @@ namespace DinoDash
         public bool IsSliding { get; private set; }
         public bool IsFastFalling { get; private set; }
         public bool IsGliding { get; private set; }
+        public bool IsFallingInLava { get; private set; }
         public float Fury { get; private set; }
         public float DashTimer { get; private set; }
         public float FrenzyTimer { get; private set; }
@@ -162,6 +165,7 @@ namespace DinoDash
             IsSliding = false;
             IsFastFalling = false;
             IsGliding = false;
+            IsFallingInLava = false;
             _jumpsLeft = 2;
             _coyoteTimer = 0f;
             _jumpBuffer = 0f;
@@ -181,6 +185,10 @@ namespace DinoDash
 
         public void ReviveWithShield()
         {
+            CurrentLane = 0;
+            _currentX = 0f;
+            IsFallingInLava = false;
+            transform.position = new Vector3(0f, 1.5f, 0f);
             InvulnTimer = 2.0f;
             HasShield = true;
             VerticalVelocity = 8f;
@@ -199,8 +207,11 @@ namespace DinoDash
 
         public void SwitchLane(int delta)
         {
-            if (_gm == null || _gm.State != GameState.Playing) return;
-            int next = Mathf.Clamp(CurrentLane + delta, -1, 1);
+            if (_gm == null || _gm.State != GameState.Playing || IsFallingInLava) return;
+            // On the bridge: stay on lanes -1, 0, +1. While JUMPING (airborne), steering past the outer edge leaps OFF the bridge into the lava!
+            int minLane = IsGrounded ? -1 : -2;
+            int maxLane = IsGrounded ? 1 : 2;
+            int next = Mathf.Clamp(CurrentLane + delta, minLane, maxLane);
             if (next == CurrentLane) return;
             CurrentLane = next;
             _bankRoll = -delta * 20f;
@@ -495,7 +506,24 @@ namespace DinoDash
 
             float nextY = prevY + VerticalVelocity * dt;
 
-            // Check grounded elevated Vine Bridge deck / ramp in current lane!
+            // Check if the dinosaur jumped OUTSIDE the wide Jurassic Bridge into the molten lava sea below!
+            bool outsideBridge = Mathf.Abs(_currentX) > BridgeHalfWidth;
+            if (outsideBridge)
+            {
+                IsGrounded = false;
+                if (nextY < -0.25f) IsFallingInLava = true;
+                if (nextY <= LavaDeathY)
+                {
+                    transform.position = new Vector3(_currentX, LavaDeathY, 0f);
+                    EmitBurst(DinoPalette.FrenzyFlame, 34);
+                    _gm.TriggerLavaFallGameOver();
+                    return;
+                }
+                transform.position = new Vector3(_currentX, nextY, 0f);
+                return;
+            }
+
+            // Check grounded elevated Mini-Bridge deck / ramp in current lane!
             float floorY = 0f;
             if (_gm.World != null)
             {

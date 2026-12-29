@@ -94,57 +94,104 @@ namespace DinoDash.Editor
             var texCanyon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/tex_canyon.png");
             var texVolcanic = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/tex_volcanic.png");
             var texFossil = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/tex_fossil.png");
+            var texBridgeDeck = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/tex_bridge_deck.png");
+            var texLavaSea = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/tex_lava_sea.png");
             worldMgr.BiomeGroundTextures = new[] { texJungle, texCanyon, texVolcanic, texFossil };
 
+            // Mark bridge deck normal map as NormalMap
+            string bridgeNrmPath = "Assets/Art/Textures/tex_bridge_deck_nrm.png";
+            var bNrmImp = AssetImporter.GetAtPath(bridgeNrmPath) as TextureImporter;
+            if (bNrmImp != null && bNrmImp.textureType != TextureImporterType.NormalMap)
+            {
+                bNrmImp.textureType = TextureImporterType.NormalMap;
+                bNrmImp.SaveAndReimport();
+            }
+            var texBridgeNrm = AssetDatabase.LoadAssetAtPath<Texture2D>(bridgeNrmPath);
+
             var litShader = Shader.Find("Universal Render Pipeline/Lit");
-            var trackMat = EnsureMaterial("Assets/Art/Materials/Mat_TrackGround.mat", litShader, DinoPalette.Biomes[0].TrackTint, texJungle, new Vector2(3f, 24f));
-            var curbMat = EnsureMaterial("Assets/Art/Materials/Mat_TrackCurb.mat", litShader, DinoPalette.Hex("#6B4226"), texCanyon, new Vector2(1f, 30f));
-            var railMat = EnsureMaterial("Assets/Art/Materials/Mat_LaneRail.mat", litShader, DinoPalette.Hex("#3A2416"), null, Vector2.one);
-            var valleyMat = EnsureMaterial("Assets/Art/Materials/Mat_ValleyFloor.mat", litShader, Color.Lerp(DinoPalette.Biomes[0].GroundHorizonColor, DinoPalette.Biomes[0].TrackTint, 0.45f), texJungle, new Vector2(22f, 22f));
+            // Brand-new hand-painted Jurassic Wooden Plank & Rope Bridge Deck material!
+            var trackMat = EnsureMaterial("Assets/Art/Materials/Mat_TrackGround.mat", litShader, Color.white, texBridgeDeck != null ? texBridgeDeck : texJungle, new Vector2(1f, 18f));
+            trackMat.SetFloat("_Smoothness", 0.22f);
+            if (texBridgeNrm != null) { trackMat.EnableKeyword("_NORMALMAP"); trackMat.SetTexture("_BumpMap", texBridgeNrm); trackMat.SetFloat("_BumpScale", 0.9f); }
+            EditorUtility.SetDirty(trackMat);
+
+            // Matching Mini-Bridge material (tiling 1x2 for widened mini-bridges & ramps)
+            var miniBridgeMat = EnsureMaterial("Assets/Art/Materials/Mat_MiniBridgeDeck.mat", litShader, Color.white, texBridgeDeck != null ? texBridgeDeck : texJungle, new Vector2(1f, 2.2f));
+            miniBridgeMat.SetFloat("_Smoothness", 0.22f);
+            if (texBridgeNrm != null) { miniBridgeMat.EnableKeyword("_NORMALMAP"); miniBridgeMat.SetTexture("_BumpMap", texBridgeNrm); miniBridgeMat.SetFloat("_BumpScale", 0.9f); }
+            EditorUtility.SetDirty(miniBridgeMat);
+
+            var curbMat = EnsureMaterial("Assets/Art/Materials/Mat_TrackCurb.mat", litShader, DinoPalette.Hex("#5B3418"), texBridgeDeck != null ? texBridgeDeck : texCanyon, new Vector2(0.3f, 24f));
+            var railMat = EnsureMaterial("Assets/Art/Materials/Mat_LaneRail.mat", litShader, DinoPalette.Hex("#2F1B0E"), null, Vector2.one);
+
+            // Permanent Glowing Molten Lava Sea below the bridge!
+            var valleyMat = EnsureMaterial("Assets/Art/Materials/Mat_ValleyFloor.mat", litShader, DinoPalette.Hex("#FF5E1A"), texLavaSea != null ? texLavaSea : texVolcanic, new Vector2(18f, 18f));
+            valleyMat.EnableKeyword("_EMISSION");
+            valleyMat.SetTexture("_EmissionMap", texLavaSea != null ? texLavaSea : texVolcanic);
+            valleyMat.SetColor("_EmissionColor", DinoPalette.Hex("#FF4200") * 1.35f);
+            valleyMat.SetFloat("_Smoothness", 0.35f);
+            EditorUtility.SetDirty(valleyMat);
+
             var mountainMat = EnsureMaterial("Assets/Art/Materials/Mat_FarMountains.mat", litShader, DinoPalette.Biomes[0].MountainTint, null, Vector2.one);
 
-            // Main 3-lane track running forward along +Z
+            // Main WIDE Elevated Jurassic Bridge running forward along +Z (width 9.8m so 3 lanes at -2.9, 0, +2.9 fit comfortably!)
             var trackGo = GameObject.CreatePrimitive(PrimitiveType.Cube);
             trackGo.name = "Track_3Lane_Deck";
             Object.DestroyImmediate(trackGo.GetComponent<Collider>());
             trackGo.transform.SetParent(worldRoot.transform, false);
-            trackGo.transform.position = new Vector3(0f, -0.5f, 56f);
-            trackGo.transform.localScale = new Vector3(8.6f, 1.0f, 155f);
+            trackGo.transform.position = new Vector3(0f, -0.32f, 56f);
+            trackGo.transform.localScale = new Vector3(9.8f, 0.64f, 155f);
             var trackRend = trackGo.GetComponent<Renderer>();
             trackRend.sharedMaterial = trackMat;
             worldMgr.TrackRenderer = trackRend;
 
-            // Crisp lane divider stripes separating Left / Center / Right lanes!
-            foreach (float rx in new[] { -1.325f, 1.325f })
+            // Subtle dark plank lane dividers separating Left / Center / Right lanes on the wide bridge!
+            foreach (float rx in new[] { -1.45f, 1.45f })
             {
                 var rail = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 rail.name = rx < 0 ? "LaneDivider_L" : "LaneDivider_R";
                 Object.DestroyImmediate(rail.GetComponent<Collider>());
                 rail.transform.SetParent(worldRoot.transform, false);
-                rail.transform.position = new Vector3(rx, 0.015f, 56f);
-                rail.transform.localScale = new Vector3(0.14f, 0.03f, 155f);
+                rail.transform.position = new Vector3(rx, 0.012f, 56f);
+                rail.transform.localScale = new Vector3(0.10f, 0.024f, 155f);
                 rail.GetComponent<Renderer>().sharedMaterial = railMat;
             }
 
-            // Raised outer stone curbs flanking left & right edges of the 3-lane road
-            foreach (float cx in new[] { -4.65f, 4.65f })
+            // Sleek low wooden bridge side beams (low enough so the glowing lava drop-off is clearly visible on both sides!)
+            foreach (float cx in new[] { -4.98f, 4.98f })
             {
                 var curb = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 curb.name = cx < 0 ? "TrackCurb_L" : "TrackCurb_R";
                 Object.DestroyImmediate(curb.GetComponent<Collider>());
                 curb.transform.SetParent(worldRoot.transform, false);
-                curb.transform.position = new Vector3(cx, 0.15f, 56f);
-                curb.transform.localScale = new Vector3(0.75f, 0.55f, 155f);
+                curb.transform.position = new Vector3(cx, -0.10f, 56f);
+                curb.transform.localScale = new Vector3(0.28f, 0.36f, 155f);
                 curb.GetComponent<Renderer>().sharedMaterial = curbMat;
             }
 
-            // Seamless wide valley floor extending to horizon
+            // Bridge support pillars plunging down into the glowing lava sea!
+            for (int pz = 0; pz < 10; pz++)
+            {
+                float zPos = -4f + pz * 14f;
+                foreach (float px in new[] { -4.4f, 4.4f })
+                {
+                    var pillar = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                    pillar.name = $"BridgePillar_{pz}_{px}";
+                    Object.DestroyImmediate(pillar.GetComponent<Collider>());
+                    pillar.transform.SetParent(worldRoot.transform, false);
+                    pillar.transform.position = new Vector3(px, -2.0f, zPos);
+                    pillar.transform.localScale = new Vector3(0.55f, 1.9f, 0.55f);
+                    pillar.GetComponent<Renderer>().sharedMaterial = curbMat;
+                }
+            }
+
+            // Glowing Molten Lava Sea far below the bridge (Y = -3.4f)!
             var valleyGo = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            valleyGo.name = "DistantValleyFloor";
+            valleyGo.name = "MoltenLavaSea";
             Object.DestroyImmediate(valleyGo.GetComponent<Collider>());
             valleyGo.transform.SetParent(worldRoot.transform, false);
-            valleyGo.transform.position = new Vector3(0f, -1.1f, 65f);
-            valleyGo.transform.localScale = new Vector3(180f, 1.0f, 180f);
+            valleyGo.transform.position = new Vector3(0f, -3.9f, 65f);
+            valleyGo.transform.localScale = new Vector3(190f, 1.0f, 190f);
             var valleyRend = valleyGo.GetComponent<Renderer>();
             valleyRend.sharedMaterial = valleyMat;
             worldMgr.ValleyFloorRenderer = valleyRend;
@@ -208,7 +255,8 @@ namespace DinoDash.Editor
             var templatesRoot = new GameObject("AssetTemplates");
             templatesRoot.transform.SetParent(worldRoot.transform, false);
 
-            worldMgr.PrefabLog = SpawnTemplate("Assets/Art/Models/Prop_Log.fbx", templatesRoot.transform, Vector3.one, Vector3.zero, "Prop_Log", litShader);
+            worldMgr.PrefabLog = SpawnTemplate("Assets/Art/Models/Prop_Log.fbx", templatesRoot.transform, new Vector3(1.05f, 0.85f, 0.90f), Vector3.zero, "Prop_Log", litShader);
+            worldMgr.PrefabBoneObstacle = SpawnTemplate("Assets/Art/Models/Env_FossilRib.fbx", templatesRoot.transform, new Vector3(0.46f, 0.40f, 0.45f), new Vector3(0f, 90f, 0f), null, litShader);
             worldMgr.PrefabBoulder = SpawnTemplate("Assets/Art/Models/Prop_Boulder.fbx", templatesRoot.transform, Vector3.one, Vector3.zero, "Prop_Boulder", litShader);
             worldMgr.PrefabRockPillar = SpawnTemplate("Assets/Art/Models/Env_RockPillar.fbx", templatesRoot.transform, Vector3.one, Vector3.zero, null, litShader);
             worldMgr.PrefabPterodactyl = SpawnTemplate("Assets/Art/Models/Enemy_Pterodactyl.fbx", templatesRoot.transform, Vector3.one, Vector3.zero, "Enemy_Pterodactyl", litShader);
@@ -227,19 +275,24 @@ namespace DinoDash.Editor
                 foreach (var r in worldMgr.PrefabPalmTree.GetComponentsInChildren<Renderer>(true))
                     if (r.gameObject.name.Contains("Frond")) r.sharedMaterial = matPalmLeaf;
 
-            // Build Grounded Vine Bridge + Wooden Entrance Ramp (NEVER floating!)
+            // Build WIDENED, Newly-Textured Elevated Mini-Bridge + Smooth Wooden Plank Ramp!
             var bridgeWrapper = new GameObject("Template_GroundedBridge");
             bridgeWrapper.transform.SetParent(templatesRoot.transform, false);
-            var bridgeMesh = SpawnTemplate("Assets/Art/Models/Prop_Bridge.fbx", bridgeWrapper.transform, Vector3.one, new Vector3(0f, 90f, 0f), "Prop_Bridge", litShader);
-            if (bridgeMesh != null) bridgeMesh.SetActive(true);
+            var bridgeMesh = SpawnTemplate("Assets/Art/Models/Prop_Bridge.fbx", bridgeWrapper.transform, new Vector3(1.36f, 1.0f, 1.05f), new Vector3(0f, 90f, 0f), null, litShader);
+            if (bridgeMesh != null)
+            {
+                bridgeMesh.SetActive(true);
+                foreach (var r in bridgeMesh.GetComponentsInChildren<Renderer>(true))
+                    r.sharedMaterial = miniBridgeMat;
+            }
             var ramp = GameObject.CreatePrimitive(PrimitiveType.Cube);
             ramp.name = "BridgeEntryRamp";
             Object.DestroyImmediate(ramp.GetComponent<Collider>());
             ramp.transform.SetParent(bridgeWrapper.transform, false);
-            ramp.transform.localPosition = new Vector3(0f, 0.72f, -4.05f);
-            ramp.transform.localRotation = Quaternion.Euler(-26f, 0f, 0f);
-            ramp.transform.localScale = new Vector3(2.25f, 0.24f, 3.35f);
-            ramp.GetComponent<Renderer>().sharedMaterial = curbMat;
+            ramp.transform.localPosition = new Vector3(0f, 0.72f, -4.15f);
+            ramp.transform.localRotation = Quaternion.Euler(-24f, 0f, 0f);
+            ramp.transform.localScale = new Vector3(3.15f, 0.22f, 3.65f);
+            ramp.GetComponent<Renderer>().sharedMaterial = miniBridgeMat;
             bridgeWrapper.SetActive(false);
             worldMgr.PrefabBridgeWithRamp = bridgeWrapper;
 

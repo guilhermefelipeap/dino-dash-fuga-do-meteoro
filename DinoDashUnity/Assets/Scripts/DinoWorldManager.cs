@@ -5,7 +5,8 @@ namespace DinoDash
 {
     public enum ObstacleKind
     {
-        Log,         // Low horizontal thorn log across 1 lane -> JUMP OVER or switch lane
+        Log,         // Low horizontal small log ("tronquinho") across 1 lane -> JUMP OVER or switch lane
+        BoneBarrier, // Giant fossil rib/bone barrier across 1 lane on the bridge -> JUMP OVER or smash
         Boulder,     // Tall fragile boulder blocking 1 lane -> SMASH with Dash/Fast-Fall or switch lane
         RockPillar,  // Tall canyon/volcanic rock blocking 1 lane -> switch lane or Dash
         Pterodactyl, // Swooping overhead aerial enemy down 1 lane -> ROLL/SLIDE UNDER or switch lane
@@ -76,6 +77,7 @@ namespace DinoDash
     {
         [Header("Real Hunyuan 3D Prefab Templates")]
         public GameObject PrefabLog;
+        public GameObject PrefabBoneObstacle;
         public GameObject PrefabBoulder;
         public GameObject PrefabRockPillar;
         public GameObject PrefabBridgeWithRamp;
@@ -217,6 +219,7 @@ namespace DinoDash
             GameObject src = kind switch
             {
                 ObstacleKind.Log => PrefabLog,
+                ObstacleKind.BoneBarrier => PrefabBoneObstacle != null ? PrefabBoneObstacle : PrefabLog,
                 ObstacleKind.Boulder => PrefabBoulder,
                 ObstacleKind.RockPillar => PrefabRockPillar,
                 ObstacleKind.Pterodactyl => PrefabPterodactyl,
@@ -316,20 +319,22 @@ namespace DinoDash
 
         private void SpawnSideScenery()
         {
-            // Lush 3D jungle palms, canyon pillars & curved fossil arches flanking safely OUTSIDE the 3-lane track curbs (|X| >= 7.2)!
+            // Giant prehistoric ribcage bones rising straight out of the molten lava sea surrounding BOTH sides of the wide bridge!
             for (int i = 0; i < 24; i++)
             {
                 float z = -10f + i * 5.8f;
                 for (int side = -1; side <= 1; side += 2)
                 {
-                    GameObject src = (i % 6 == 0 && PrefabFossilRib != null) ? PrefabFossilRib
-                        : (i % 3 == 0 && PrefabRockPillar != null) ? PrefabRockPillar
+                    bool isRib = (i % 3 != 1) && PrefabFossilRib != null;
+                    GameObject src = isRib ? PrefabFossilRib
+                        : (i % 6 == 1 && PrefabRockPillar != null) ? PrefabRockPillar
                         : PrefabPalmTree;
                     if (src == null) continue;
-                    float baseOffset = (src == PrefabFossilRib) ? 10.6f : (src == PrefabRockPillar ? 8.4f : 7.4f);
-                    float x = side * (baseOffset + (i % 3) * 2.4f);
-                    var go = Instantiate(src, new Vector3(x, -0.15f, z), Quaternion.Euler(0f, side * 18f + (i * 23f), 0f), transform);
-                    float s = (src == PrefabFossilRib) ? 1.25f : (src == PrefabRockPillar ? 1.45f : 1.15f + (i % 2) * 0.30f);
+                    float x = isRib ? side * (10.4f + (i % 2) * 2.2f) : side * (11.2f + (i % 3) * 2.5f);
+                    float y = isRib ? -3.35f : -3.45f;
+                    float yaw = isRib ? (side > 0 ? 12f : 168f) + (i % 3) * 8f : side * 18f + (i * 23f);
+                    var go = Instantiate(src, new Vector3(x, y, z), Quaternion.Euler(0f, yaw, 0f), transform);
+                    float s = isRib ? (2.15f + (i % 2) * 0.45f) : (src == PrefabRockPillar ? 2.4f : 1.85f);
                     go.transform.localScale = Vector3.one * s;
                     go.SetActive(true);
                     _sideScenery.Add(go.transform);
@@ -443,6 +448,8 @@ namespace DinoDash
 
             if (TrackRenderer != null && TrackRenderer.sharedMaterial != null)
                 TrackRenderer.sharedMaterial.SetTextureOffset("_BaseMap", new Vector2(0f, _trackUvOffset));
+            if (ValleyFloorRenderer != null && ValleyFloorRenderer.sharedMaterial != null)
+                ValleyFloorRenderer.sharedMaterial.SetTextureOffset("_BaseMap", new Vector2(Mathf.Sin(Time.time * 0.12f) * 0.15f, _trackUvOffset * 0.42f));
 
             // Scroll side scenery along -Z toward camera
             for (int i = 0; i < _sideScenery.Count; i++)
@@ -687,15 +694,15 @@ namespace DinoDash
             int safeLane = NextRange(-1, 2);
             bool spawnBridge = NextFloat() < 0.28f;
 
+            // Put ground obstacles (bones & small logs!) in the other two lanes
             if (spawnBridge)
             {
                 SpawnGroundedBridge(safeLane, z);
-                // Put ground obstacles in the other two lanes
                 for (int lane = -1; lane <= 1; lane++)
                 {
                     if (lane == safeLane) continue;
                     if (NextFloat() < 0.72f)
-                        SpawnObstacleInLane(lane, NextFloat() < 0.5f ? ObstacleKind.Boulder : ObstacleKind.Log, z);
+                        SpawnObstacleInLane(lane, NextFloat() < 0.5f ? ObstacleKind.BoneBarrier : ObstacleKind.Log, z);
                 }
                 return;
             }
@@ -712,11 +719,11 @@ namespace DinoDash
                 if (placed >= count && NextFloat() > 0.35f) continue;
 
                 float r = NextFloat();
-                ObstacleKind kind = r < 0.28f ? ObstacleKind.Log
-                    : r < 0.52f ? ObstacleKind.Boulder
-                    : r < 0.72f ? ObstacleKind.Pterodactyl
-                    : r < 0.86f ? ObstacleKind.RockPillar
-                    : (_currBiomeIdx >= 1 ? ObstacleKind.LavaGeyser : ObstacleKind.Log);
+                ObstacleKind kind = r < 0.32f ? ObstacleKind.Log
+                    : r < 0.62f ? ObstacleKind.BoneBarrier
+                    : r < 0.78f ? ObstacleKind.Pterodactyl
+                    : r < 0.90f ? ObstacleKind.Boulder
+                    : ObstacleKind.LavaGeyser;
                 SpawnObstacleInLane(lane, kind, z + NextFloat() * 2.5f);
                 placed++;
             }
@@ -780,9 +787,9 @@ namespace DinoDash
                 PlumePivot = plume,
                 WarningRing = ring,
                 Lane = lane,
-                Width = 1.8f,
-                Height = kind == ObstacleKind.Log ? 0.92f : kind == ObstacleKind.Pterodactyl ? 0.85f : kind == ObstacleKind.Boulder ? 1.45f : 2.1f,
-                LengthZ = kind == ObstacleKind.Log ? 1.15f : 1.55f,
+                Width = 1.9f,
+                Height = (kind == ObstacleKind.Log || kind == ObstacleKind.BoneBarrier) ? 0.95f : kind == ObstacleKind.Pterodactyl ? 0.85f : kind == ObstacleKind.Boulder ? 1.45f : 2.1f,
+                LengthZ = (kind == ObstacleKind.Log || kind == ObstacleKind.BoneBarrier) ? 1.15f : 1.55f,
                 BaseY = y,
                 ExtraSpeed = kind == ObstacleKind.Pterodactyl ? 6.5f : 0f,
                 WarnTimer = kind == ObstacleKind.Meteor ? 0.5f : 0f
@@ -1033,20 +1040,17 @@ namespace DinoDash
                 MeteorSkyRenderer.sharedMaterial.SetColor("_BaseColor", mg);
                 MeteorSkyRenderer.sharedMaterial.SetColor("_EmissionColor", mg * 3.0f);
             }
-            if (TrackRenderer != null && TrackRenderer.sharedMaterial != null && BiomeGroundTextures != null && BiomeGroundTextures.Length > 0)
+            if (TrackRenderer != null && TrackRenderer.sharedMaterial != null)
             {
-                TrackRenderer.sharedMaterial.SetColor("_BaseColor", Color.Lerp(a.TrackTint, b.TrackTint, t));
-                if (t >= 0.45f) TrackRenderer.sharedMaterial.SetTexture("_BaseMap", BiomeGroundTextures[idxB % BiomeGroundTextures.Length]);
+                // Keep the main wide Jurassic Wooden Bridge texture intact; tint subtly per biome
+                Color bridgeTint = Color.Lerp(Color.white, Color.Lerp(a.TrackTint, b.TrackTint, t), 0.22f);
+                TrackRenderer.sharedMaterial.SetColor("_BaseColor", bridgeTint);
             }
             if (ValleyFloorRenderer != null && ValleyFloorRenderer.sharedMaterial != null)
             {
-                Color valleyTint = Color.Lerp(
-                    Color.Lerp(a.GroundHorizonColor, a.TrackTint, 0.45f),
-                    Color.Lerp(b.GroundHorizonColor, b.TrackTint, 0.45f),
-                    t);
-                ValleyFloorRenderer.sharedMaterial.SetColor("_BaseColor", valleyTint);
-                if (BiomeGroundTextures != null && BiomeGroundTextures.Length > 0 && t >= 0.45f)
-                    ValleyFloorRenderer.sharedMaterial.SetTexture("_BaseMap", BiomeGroundTextures[idxB % BiomeGroundTextures.Length]);
+                // Permanent glowing Molten Lava Sea beneath the bridge!
+                Color lavaTint = Color.Lerp(DinoPalette.Hex("#FF5E1A"), DinoPalette.Hex("#FF3B0A"), Mathf.PingPong(t, 1f));
+                ValleyFloorRenderer.sharedMaterial.SetColor("_BaseColor", lavaTint);
             }
             if (FarMountainRenderers != null)
             {
