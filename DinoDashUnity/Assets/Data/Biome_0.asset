@@ -12,11 +12,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ba350664f1107e249999d5341c3f4bdb, type: 3}
   m_Name: Biome_0
   m_EditorClassIdentifier: Assembly-CSharp::DinoDash.BiomeConfigSO
-  BiomeName: "SELVA JUR\xC1SSICA"
-  SkyTint: {r: 0.14117648, g: 0.32156864, b: 0.3882353, a: 1}
-  HorizonColor: {r: 0.23137255, g: 0.15686275, b: 0.11764706, a: 1}
-  FogColor: {r: 0.7882353, g: 0.5372549, b: 0.32156864, a: 1}
-  FogDensity: 0.01
-  SunColor: {r: 1, g: 0.9137255, b: 0.7607843, a: 1}
-  SunIntensity: 1.35
+  BiomeName: "SELVA VULC\xC2NICA"
+  SkyTint: {r: 0.61960787, g: 0.29411766, b: 0.14117648, a: 1}
+  HorizonColor: {r: 0.25882354, g: 0.105882354, b: 0.07058824, a: 1}
+  FogColor: {r: 0.8980392, g: 0.5411765, b: 0.23529412, a: 1}
+  FogDensity: 0.0085
+  SunColor: {r: 1, g: 0.8156863, b: 0.5019608, a: 1}
+  SunIntensity: 1.48
   TrackTexture: {fileID: 2800000, guid: 7b614414eb9b38b4389308af8989e4fe, type: 3}

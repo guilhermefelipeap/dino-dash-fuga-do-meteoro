@@ -13,10 +13,10 @@ MonoBehaviour:
   m_Name: Biome_1
   m_EditorClassIdentifier: Assembly-CSharp::DinoDash.BiomeConfigSO
   BiomeName: "C\xC2NION VERMELHO"
-  SkyTint: {r: 0.32156864, g: 0.12941177, b: 0.25882354, a: 1}
-  HorizonColor: {r: 0.29411766, g: 0.12156863, b: 0.09803922, a: 1}
+  SkyTint: {r: 0.47843137, g: 0.16862746, b: 0.14117648, a: 1}
+  HorizonColor: {r: 0.23137255, g: 0.08627451, b: 0.07058824, a: 1}
   FogColor: {r: 0.8509804, g: 0.43137255, b: 0.23529412, a: 1}
-  FogDensity: 0.012
+  FogDensity: 0.0095
   SunColor: {r: 1, g: 0.72156864, b: 0.47843137, a: 1}
-  SunIntensity: 1.45
+  SunIntensity: 1.52
   TrackTexture: {fileID: 2800000, guid: 8fb3c8d68c1401f4687bcc8387974e83, type: 3}

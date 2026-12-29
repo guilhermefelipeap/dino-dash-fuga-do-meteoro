@@ -23,9 +23,19 @@ namespace DinoDash.Editor
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            // 1. Lighting & Skybox
+            // 1. Lighting & Warm Golden-Amber Volcanic Sunset Skybox (Nano Banana 3 + THEME_GUIDE.md P0)
             var skyMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Materials/Mat_Sky_Jurassic.mat");
-            if (skyMat != null) RenderSettings.skybox = skyMat;
+            if (skyMat != null)
+            {
+                skyMat.SetFloat("_AtmosphereThickness", 1.95f);
+                skyMat.SetFloat("_Exposure", 1.25f);
+                skyMat.SetFloat("_SunSize", 0.09f);
+                skyMat.SetFloat("_SunSizeConvergence", 4.5f);
+                skyMat.SetColor("_SkyTint", DinoPalette.Biomes[0].SkyTint);
+                skyMat.SetColor("_GroundColor", DinoPalette.Biomes[0].GroundHorizonColor);
+                EditorUtility.SetDirty(skyMat);
+                RenderSettings.skybox = skyMat;
+            }
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = DinoPalette.Biomes[0].AmbientSky;
             RenderSettings.ambientEquatorColor = DinoPalette.Biomes[0].AmbientEquator;
@@ -41,15 +51,15 @@ namespace DinoDash.Editor
             sun.color = DinoPalette.Biomes[0].SunColor;
             sun.intensity = DinoPalette.Biomes[0].SunIntensity;
             sun.shadows = LightShadows.Soft;
-            sunGo.transform.rotation = Quaternion.Euler(42f, -26f, 0f);
+            sunGo.transform.rotation = Quaternion.Euler(26f, -18f, 0f); // Golden-amber volcanic sunset angle
 
             var rimGo = new GameObject("Meteor Rim Light");
             var rim = rimGo.AddComponent<Light>();
             rim.type = LightType.Directional;
-            rim.color = DinoPalette.AmberGold;
-            rim.intensity = 0.65f;
+            rim.color = DinoPalette.AmberBright;
+            rim.intensity = 0.85f;
             rim.shadows = LightShadows.None;
-            rimGo.transform.rotation = Quaternion.Euler(18f, 180f, 0f); // Warm rim light coming straight from the meteor ahead!
+            rimGo.transform.rotation = Quaternion.Euler(16f, 180f, 0f); // Warm #FFE380 rim light carving dino silhouette from meteor ahead!
 
             var volProfile = AssetDatabase.LoadAssetAtPath<VolumeProfile>("Assets/Settings/DinoDashPostProcessProfile.asset");
             var volGo = new GameObject("Global Volume");
@@ -127,11 +137,11 @@ namespace DinoDash.Editor
             }
             var texLavaNrm = AssetDatabase.LoadAssetAtPath<Texture2D>(lavaNrmPath);
 
-            var valleyMat = EnsureMaterial("Assets/Art/Materials/Mat_ValleyFloor.mat", litShader, Color.white, texLavaSea != null ? texLavaSea : texVolcanic, new Vector2(14f, 14f));
+            var valleyMat = EnsureMaterial("Assets/Art/Materials/Mat_ValleyFloor.mat", litShader, DinoPalette.Hex("#4A3538"), texLavaSea != null ? texLavaSea : texVolcanic, new Vector2(14f, 14f));
             valleyMat.EnableKeyword("_EMISSION");
             valleyMat.SetTexture("_EmissionMap", texLavaEm != null ? texLavaEm : texLavaSea);
             valleyMat.SetTextureScale("_EmissionMap", new Vector2(14f, 14f));
-            valleyMat.SetColor("_EmissionColor", DinoPalette.Hex("#FF6A1A") * 2.2f);
+            valleyMat.SetColor("_EmissionColor", DinoPalette.Hex("#FF5500") * 2.4f);
             if (texLavaNrm != null)
             {
                 valleyMat.EnableKeyword("_NORMALMAP");
@@ -139,10 +149,13 @@ namespace DinoDash.Editor
                 valleyMat.SetTextureScale("_BumpMap", new Vector2(14f, 14f));
                 valleyMat.SetFloat("_BumpScale", 0.9f);
             }
-            valleyMat.SetFloat("_Smoothness", 0.30f);
+            valleyMat.SetFloat("_Smoothness", 0.24f);
             EditorUtility.SetDirty(valleyMat);
 
             var mountainMat = EnsureMaterial("Assets/Art/Materials/Mat_FarMountains.mat", litShader, DinoPalette.Biomes[0].MountainTint, null, Vector2.one);
+            mountainMat.SetFloat("_Smoothness", 0.14f);
+            mountainMat.SetFloat("_Metallic", 0.02f);
+            EditorUtility.SetDirty(mountainMat);
 
             // Main WIDE Elevated Jurassic Bridge built from tiled, widened 3D Hunyuan Prop_Bridge.fbx segments (see PrefabMainBridgeSegment below)!
             // Keep a subtle hidden reference renderer off so TrackRenderer is optional
@@ -175,47 +188,77 @@ namespace DinoDash.Editor
             valleyRend.sharedMaterial = valleyMat;
             worldMgr.ValleyFloorRenderer = valleyRend;
 
-            // Distant Volcanic Mountain Range dead ahead on the +Z horizon!
+            var softTex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/tex_particle_soft.png");
+
+            // Distant Deep-Basalt Volcanic Mountain Range framing the sunset horizon with glowing magma craters!
             var coneMesh = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/Art/Materials/Mesh_VolcanoCone.asset");
+            var craterGlowMat = EnsureMaterial("Assets/Art/Materials/Mat_VolcanoCraterGlow.mat", litShader, DinoPalette.FrenzyFlame, null, Vector2.one);
+            craterGlowMat.EnableKeyword("_EMISSION");
+            craterGlowMat.SetColor("_EmissionColor", DinoPalette.Hex("#FF5E1A") * 3.2f);
+            EditorUtility.SetDirty(craterGlowMat);
+
             var mtRenderers = new List<Renderer>();
-            float[] mtX = { -42f, -24f, -9f, 9f, 26f, 44f };
-            float[] mtZ = { 108f, 122f, 132f, 128f, 118f, 106f };
-            float[] mtH = { 28f, 38f, 32f, 42f, 34f, 26f };
-            float[] mtR = { 20f, 24f, 22f, 26f, 22f, 18f };
+            float[] mtX = { -38f, -20f, -7f, 8f, 22f, 40f };
+            float[] mtZ = { 86f, 92f, 104f, 102f, 90f, 84f };
+            float[] mtH = { 26f, 36f, 30f, 38f, 34f, 25f };
+            float[] mtR = { 18f, 22f, 20f, 24f, 22f, 18f };
             for (int i = 0; i < mtX.Length; i++)
             {
                 var mt = new GameObject($"HorizonVolcano_{i}");
                 mt.transform.SetParent(worldRoot.transform, false);
-                mt.transform.position = new Vector3(mtX[i], -1.1f, mtZ[i]);
+                mt.transform.position = new Vector3(mtX[i], -2.2f, mtZ[i]);
                 mt.transform.localScale = new Vector3(mtR[i], mtH[i], mtR[i]);
                 if (coneMesh != null) mt.AddComponent<MeshFilter>().sharedMesh = coneMesh;
                 var mr = mt.AddComponent<MeshRenderer>();
                 mr.sharedMaterial = mountainMat;
                 mtRenderers.Add(mr);
+
+                // Glowing lava vent & rising volcanic smoke plume on hero flanking volcanoes
+                if (i == 1 || i == 3 || i == 4)
+                {
+                    var crater = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                    crater.name = $"VolcanoCrater_{i}";
+                    Object.DestroyImmediate(crater.GetComponent<Collider>());
+                    crater.transform.SetParent(worldRoot.transform, false);
+                    crater.transform.position = new Vector3(mtX[i], mtH[i] * 0.44f, mtZ[i] - 2.5f);
+                    crater.transform.localScale = new Vector3(mtR[i] * 0.24f, 2.2f, mtR[i] * 0.22f);
+                    crater.GetComponent<Renderer>().sharedMaterial = craterGlowMat;
+
+                    var plume = CreateStyledParticles(crater, $"VolcanoSmoke_{i}", new Color(0.18f, 0.11f, 0.12f, 0.48f), 6.5f, 5f, 4.2f, softTex, false);
+                    var pVel = plume.velocityOverLifetime;
+                    pVel.enabled = true;
+                    pVel.y = 4.2f;
+                    pVel.x = i == 1 ? -1.2f : 1.4f;
+                }
             }
             worldMgr.FarMountainRenderers = mtRenderers.ToArray();
 
-            var softTex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/tex_particle_soft.png");
-
-            // Colossal Burning Meteor streaking across the sky straight ahead!
+            // Colossal Burning Extinction Meteor streaking diagonally across the golden-amber volcanic sunset sky!
             var meteorSky = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             meteorSky.name = "SkyMeteor";
             Object.DestroyImmediate(meteorSky.GetComponent<Collider>());
             meteorSky.transform.SetParent(worldRoot.transform, false);
-            meteorSky.transform.position = new Vector3(14f, 24f, 102f);
-            meteorSky.transform.localScale = Vector3.one * 5.2f;
-            var meteorMat = EnsureMaterial("Assets/Art/Materials/Mat_SkyMeteor.mat", litShader, DinoPalette.AmberBright, null, Vector2.one);
+            meteorSky.transform.position = new Vector3(15f, 24f, 96f);
+            meteorSky.transform.localScale = Vector3.one * 6.2f;
+            var meteorMat = EnsureMaterial("Assets/Art/Materials/Mat_SkyMeteor.mat", litShader, DinoPalette.UiCtaAmberGlow, null, Vector2.one);
             meteorMat.EnableKeyword("_EMISSION");
-            meteorMat.SetColor("_EmissionColor", DinoPalette.AmberGold * 3.4f);
+            meteorMat.SetColor("_EmissionColor", DinoPalette.UiCtaAmber * 4.2f);
+            EditorUtility.SetDirty(meteorMat);
             var meteorRend = meteorSky.GetComponent<Renderer>();
             meteorRend.sharedMaterial = meteorMat;
             worldMgr.MeteorSkyRenderer = meteorRend;
 
-            var cometPs = CreateStyledParticles(meteorSky, "SkyMeteorTrail", DinoPalette.AccentOrange, 4.2f, 20f, 1.5f, softTex, true);
+            var cometPs = CreateStyledParticles(meteorSky, "SkyMeteorTrail", DinoPalette.FrenzyFlame, 5.8f, 28f, 1.85f, softTex, true);
             var cometVel = cometPs.velocityOverLifetime;
             cometVel.enabled = true;
-            cometVel.x = 4.5f;
-            cometVel.y = 4.2f;
+            cometVel.x = 6.2f;
+            cometVel.y = 5.4f;
+
+            var cometCorePs = CreateStyledParticles(meteorSky, "SkyMeteorCore", DinoPalette.UiCtaAmberGlow, 3.6f, 22f, 1.15f, softTex, true);
+            var coreVel = cometCorePs.velocityOverLifetime;
+            coreVel.enabled = true;
+            coreVel.x = 4.8f;
+            coreVel.y = 4.2f;
 
             // Drifting glowing embers rushing past camera along -Z!
             var embGo = new GameObject("ForegroundEmbers");
@@ -601,8 +644,9 @@ namespace DinoDash.Editor
             var tex0 = AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Textures/{key}_tex_0.png");
             if (tex0 == null) return;
             var mat = EnsureMaterial($"Assets/Art/Materials/Mat_HY_{key}.mat", litShader, Color.white, tex0, Vector2.one);
-            mat.SetFloat("_Smoothness", key == "Prop_Amber" ? 0.72f : 0.26f);
-            mat.SetFloat("_Metallic", 0.04f);
+            bool isDino = key == "Rexy" || key == "Velo" || key == "Trike" || key == "Ptera";
+            mat.SetFloat("_Smoothness", key == "Prop_Amber" ? 0.72f : isDino ? 0.18f : 0.24f);
+            mat.SetFloat("_Metallic", isDino ? 0.02f : 0.04f);
             mat.enableInstancing = true;
 
             // Wire tangent-space normal map (*_tex_2.png) for crisp directional relief on scales/bark/rock

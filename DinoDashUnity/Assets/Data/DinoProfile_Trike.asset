@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DinoDash.DinoProfileSO
   Id: 2
   DisplayName: Trike
-  RoleLabel: TANQUE
+  RoleLabel: ESCUDO SOLAR
   PassiveDescription: Escudo a cada bioma
   ThemeColor: {r: 0.9490196, g: 0.5294118, b: 0.16078432, a: 1}
   UnlockAmberCost: 750

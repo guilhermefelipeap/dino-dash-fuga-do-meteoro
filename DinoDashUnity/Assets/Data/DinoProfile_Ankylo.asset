@@ -14,9 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DinoDash.DinoProfileSO
   Id: 3
   DisplayName: Ankylo
-  RoleLabel: DEMOLIDOR
+  RoleLabel: "CLAVA S\xCDSMICA"
   PassiveDescription: "Onda s\xEDsmica no Slam"
-  ThemeColor: {r: 0.7607843, g: 0.6901961, b: 0.35686275, a: 1}
+  ThemeColor: {r: 0.60784316, g: 0.3019608, b: 0.7921569, a: 1}
   UnlockAmberCost: 1800
   UnlockDnaCost: 15
   SpeedMultiplier: 0.95

@@ -334,10 +334,10 @@ namespace DinoDash
                 }
             }
 
-            // Giant prehistoric ribcage bones rising straight out of the molten lava sea surrounding BOTH sides of the bridge!
-            for (int i = 0; i < 24; i++)
+            // Monumental prehistoric ribcage portals & lush palms framing BOTH sides of the bridge (THEME_GUIDE.md P1)
+            for (int i = 0; i < 20; i++)
             {
-                float z = -10f + i * 5.8f;
+                float z = -10f + i * 7.2f;
                 for (int side = -1; side <= 1; side += 2)
                 {
                     bool isRib = (i % 3 != 1) && PrefabFossilRib != null;
@@ -345,11 +345,11 @@ namespace DinoDash
                         : (i % 6 == 1 && PrefabRockPillar != null) ? PrefabRockPillar
                         : PrefabPalmTree;
                     if (src == null) continue;
-                    float x = isRib ? side * (6.7f + (i % 2) * 2.0f) : side * (8.2f + (i % 3) * 2.4f);
+                    float x = isRib ? side * (7.2f + (i % 2) * 1.8f) : side * (8.6f + (i % 3) * 2.2f);
                     float y = isRib ? -3.35f : -3.45f;
-                    float yaw = isRib ? (side > 0 ? 12f : 168f) + (i % 3) * 8f : side * 18f + (i * 23f);
+                    float yaw = isRib ? (side > 0 ? 12f : 168f) + (i % 3) * 6f : side * 18f + (i * 23f);
                     var go = Instantiate(src, new Vector3(x, y, z), Quaternion.Euler(0f, yaw, 0f), transform);
-                    float s = isRib ? (2.15f + (i % 2) * 0.45f) : (src == PrefabRockPillar ? 2.4f : 1.85f);
+                    float s = isRib ? (2.35f + (i % 2) * 0.45f) : (src == PrefabRockPillar ? 2.5f : 1.95f);
                     go.transform.localScale = Vector3.one * s;
                     go.SetActive(true);
                     _sideScenery.Add(go.transform);
@@ -1079,8 +1079,8 @@ namespace DinoDash
             }
             if (ValleyFloorRenderer != null && ValleyFloorRenderer.sharedMaterial != null)
             {
-                // Preserve crisp obsidian crust + glowing magma contrast!
-                ValleyFloorRenderer.sharedMaterial.SetColor("_BaseColor", Color.white);
+                // Preserve dark obsidian crust (~75% dark) + blazing magma vein contrast (THEME_GUIDE.md P0)!
+                ValleyFloorRenderer.sharedMaterial.SetColor("_BaseColor", DinoPalette.Hex("#4A3538"));
             }
             if (FarMountainRenderers != null)
             {

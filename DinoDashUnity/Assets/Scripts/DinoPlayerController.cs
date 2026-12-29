@@ -72,7 +72,10 @@ namespace DinoDash
         private float _slideTimer;
         private bool _jumpHeld;
         private float _runCycle;
+        private int _lastStrideStep = -1;
         private Vector3 _visualScale = Vector3.one;
+        private Vector3 _squashHoldScale = Vector3.one;
+        private float _squashHoldTimer;
 
         // Touch gesture tracking
         private bool _touchActive;
@@ -175,7 +178,11 @@ namespace DinoDash
             _jumpBuffer = 0f;
             _slideTimer = 0f;
             _jumpHeld = false;
+            _runCycle = 0f;
+            _lastStrideStep = -1;
             _visualScale = Vector3.one;
+            _squashHoldScale = Vector3.one;
+            _squashHoldTimer = 0f;
 
             Fury = playing ? 30f : 0f;
             DashTimer = 0f;
@@ -270,8 +277,10 @@ namespace DinoDash
             Fury = 0f;
             DashTimer = ActiveSpec.DashDuration * FuryUpgradeMult;
             InvulnTimer = Mathf.Max(InvulnTimer, DashTimer + 0.3f);
+            ApplySquashStretch(new Vector3(0.86f, 0.92f, 1.24f), 0.10f);
             DinoAudioManager.Instance?.PlayDash();
-            EmitBurst(DinoPalette.AccentOrange, 24);
+            EmitBurst(DinoPalette.AccentOrange, 24, false);
+            DinoStudioJuice.Instance?.TriggerImpactPunch(transform.position + Vector3.up * 0.9f, 0.95f, false);
             _gm.OnDashActivated();
         }
 
@@ -289,9 +298,10 @@ namespace DinoDash
             VerticalVelocity = SlamBounceVelocity * ActiveSpec.JumpMult * AgilityUpgradeMult;
             IsGrounded = false;
             _jumpsLeft = 1;
-            _visualScale = new Vector3(0.80f, 1.28f, 0.85f);
+            ApplySquashStretch(new Vector3(0.76f, 1.34f, 0.82f), 0.095f);
             DinoAudioManager.Instance?.PlaySlam();
-            EmitBurst(DinoPalette.AmberBright, 18);
+            EmitBurst(DinoPalette.AmberBright, 18, false);
+            DinoStudioJuice.Instance?.TriggerImpactPunch(transform.position + Vector3.up * 0.6f, 1.25f, true);
         }
 
         public void GrantShield(bool showCallout = true)
@@ -323,7 +333,8 @@ namespace DinoDash
             InvulnTimer = 1.25f;
             UpdateVisualAccessories();
             DinoAudioManager.Instance?.PlayShieldBreak();
-            EmitBurst(DinoPalette.ShieldCyan, 20);
+            EmitBurst(DinoPalette.ShieldCyan, 20, false);
+            DinoStudioJuice.Instance?.TriggerImpactPunch(transform.position + Vector3.up * 1.0f, 1.05f, false);
             _gm?.OnShieldSaved();
             return true;
         }
@@ -472,9 +483,10 @@ namespace DinoDash
                 _coyoteTimer = 0f;
                 _jumpsLeft = 1;
                 _jumpBuffer = 0f;
-                _visualScale = new Vector3(0.84f, 1.22f, 0.88f);
+                ApplySquashStretch(new Vector3(0.78f, 1.30f, 0.84f), 0.085f);
                 DinoAudioManager.Instance?.PlayJump(false);
-                EmitBurst(DinoPalette.DustWarm, 8);
+                DinoStudioJuice.Instance?.OnJumpTakeoff(transform.position, false);
+                EmitBurst(DinoPalette.DustWarm, 6);
                 return true;
             }
             if (_jumpsLeft > 0)
@@ -485,9 +497,10 @@ namespace DinoDash
                 VerticalVelocity = DoubleJumpVelocity * spec.JumpMult * AgilityUpgradeMult * windBoost;
                 _jumpsLeft = 0;
                 _jumpBuffer = 0f;
-                _visualScale = new Vector3(0.82f, 1.24f, 0.86f);
+                ApplySquashStretch(new Vector3(0.76f, 1.32f, 0.82f), 0.09f);
                 DinoAudioManager.Instance?.PlayJump(true);
-                EmitBurst(DinoPalette.AmberBright, 10);
+                DinoStudioJuice.Instance?.OnJumpTakeoff(transform.position, true);
+                EmitBurst(DinoPalette.AmberBright, 8);
                 return true;
             }
             return false;
@@ -541,15 +554,23 @@ namespace DinoDash
 
             if (nextY <= floorY)
             {
-                if (!IsGrounded && VerticalVelocity < -8f)
+                if (!IsGrounded && VerticalVelocity < -6.5f)
                 {
                     bool wasSlam = IsFastFalling;
-                    _visualScale = wasSlam ? new Vector3(1.28f, 0.68f, 1.18f) : new Vector3(1.14f, 0.86f, 1.10f);
-                    EmitBurst(DinoPalette.DustWarm, wasSlam ? 16 : 6);
+                    float impactStrength = Mathf.InverseLerp(-6.5f, -30f, VerticalVelocity);
+                    ApplySquashStretch(
+                        wasSlam ? new Vector3(1.34f, 0.62f, 1.24f) : new Vector3(1.18f, 0.80f, 1.14f),
+                        wasSlam ? 0.11f : 0.085f);
+                    DinoStudioJuice.Instance?.OnLandingImpact(
+                        new Vector3(_currentX, floorY, transform.position.z),
+                        impactStrength,
+                        wasSlam,
+                        ActiveSpec.HasSeismicSlam);
+                    EmitBurst(DinoPalette.DustWarm, wasSlam ? 14 : 5);
                     if (wasSlam)
                     {
                         DinoAudioManager.Instance?.PlaySlam();
-                        _gm.TriggerShake(ActiveSpec.HasSeismicSlam ? 0.42f : 0.22f);
+                        _gm.TriggerShake(ActiveSpec.HasSeismicSlam ? 0.42f : 0.24f);
                         if (ActiveSpec.HasSeismicSlam && _gm.World != null)
                         {
                             int smashed = _gm.World.TriggerSeismicSlamShockwave(0f, 8.5f);
@@ -607,8 +628,32 @@ namespace DinoDash
             }
 
             Vector3 targetScale = IsSliding ? new Vector3(1.12f, 0.52f, 1.16f) : Vector3.one;
-            _visualScale = Vector3.Lerp(_visualScale, targetScale, dt * 14f);
+            if (_squashHoldTimer > 0f)
+            {
+                _squashHoldTimer -= dt;
+                _visualScale = Vector3.Lerp(_visualScale, _squashHoldScale, dt * 26f);
+            }
+            else
+            {
+                _visualScale = Vector3.Lerp(_visualScale, targetScale, dt * 13f);
+            }
             VisualPivot.localScale = _visualScale;
+
+            // Stride-synced crisp footstep dust puffs (alternate left/right foot on each PI crossing)
+            if (IsGrounded && !IsSliding && !IsFallingInLava)
+            {
+                int strideStep = Mathf.FloorToInt(_runCycle / Mathf.PI);
+                if (strideStep != _lastStrideStep)
+                {
+                    _lastStrideStep = strideStep;
+                    float sideSign = (strideStep & 1) == 0 ? -1f : 1f;
+                    Vector3 footPos = new Vector3(
+                        transform.position.x + sideSign * 0.34f,
+                        transform.position.y,
+                        transform.position.z - 0.15f);
+                    DinoStudioJuice.Instance?.OnFootstep(footPos, sideSign, ActiveSpec.Id, IsSmashing);
+                }
+            }
 
             // Keep subtle stride polish alongside real skeletal Run/Jump animation on rigged models
             float bobAmp = hasRig ? 0.05f : 0.16f;
@@ -638,16 +683,36 @@ namespace DinoDash
             if (DustParticles != null)
             {
                 var em = DustParticles.emission;
-                em.enabled = _gm != null && _gm.State == GameState.Playing && IsGrounded;
+                // Continuous slide dust trail; running footfalls use stride-synced puffs via DinoStudioJuice
+                em.enabled = _gm != null && _gm.State == GameState.Playing && IsGrounded && IsSliding;
             }
         }
 
-        public void EmitBurst(Color color, int count)
+        private void ApplySquashStretch(Vector3 scale, float holdDuration)
+        {
+            _visualScale = scale;
+            _squashHoldScale = scale;
+            _squashHoldTimer = holdDuration;
+        }
+
+        public void EmitBurst(Color color, int count, bool triggerImpactPunch = true)
         {
             if (BurstParticles == null) return;
             var main = BurstParticles.main;
             main.startColor = color;
             BurstParticles.Emit(count);
+
+            if (color == DinoPalette.AmberGold && count <= 10)
+            {
+                DinoStudioJuice.Instance?.OnAmberCollectSparkle(transform.position + Vector3.up * 0.75f, false);
+            }
+            else if (color == DinoPalette.AmberBright && count >= 14 && count <= 17)
+            {
+                DinoStudioJuice.Instance?.OnAmberCollectSparkle(transform.position + Vector3.up * 0.85f, true);
+            }
+
+            if (triggerImpactPunch && count >= 16)
+                DinoStudioJuice.Instance?.TriggerImpactPunch(transform.position + Vector3.up * 0.9f, 0.9f, true);
         }
     }
 }

@@ -188,5 +188,182 @@ namespace DinoDash
             TotalAmber += amberGain;
             return $"OVO CHOCADO! +{dnaGain} DNA  •  +{amberGain} ÂMBAR";
         }
+
+        // =====================================================================
+        // LIFETIME STATS, ACHIEVEMENTS (CONQUISTAS), COLLECTION (COLEÇÃO) & DAILY OFFER
+        // =====================================================================
+        public static int LifetimeDistance
+        {
+            get => PlayerPrefs.GetInt("DD_LifeDist", 0);
+            private set { PlayerPrefs.SetInt("DD_LifeDist", value); }
+        }
+
+        public static int LifetimeAmber
+        {
+            get => PlayerPrefs.GetInt("DD_LifeAmber", 0);
+            private set { PlayerPrefs.SetInt("DD_LifeAmber", value); }
+        }
+
+        public static int MaxComboEver
+        {
+            get => PlayerPrefs.GetInt("DD_MaxCombo", 0);
+            private set { PlayerPrefs.SetInt("DD_MaxCombo", value); }
+        }
+
+        public static int BestSurvivalSeconds
+        {
+            get => PlayerPrefs.GetInt("DD_BestSurvSec", 0);
+            private set { PlayerPrefs.SetInt("DD_BestSurvSec", value); }
+        }
+
+        public static int LifetimeSmashed
+        {
+            get => PlayerPrefs.GetInt("DD_LifeSmash", 0);
+            private set { PlayerPrefs.SetInt("DD_LifeSmash", value); }
+        }
+
+        public static int LifetimePowerups
+        {
+            get => PlayerPrefs.GetInt("DD_LifePowerups", 0);
+            private set { PlayerPrefs.SetInt("DD_LifePowerups", value); }
+        }
+
+        public static int TotalRunsPlayed
+        {
+            get => PlayerPrefs.GetInt("DD_RunsPlayed", 0);
+            private set { PlayerPrefs.SetInt("DD_RunsPlayed", value); }
+        }
+
+        public static void RecordRunStats(int dist, int amber, int maxCombo, int runSeconds, int smashed, int powerups)
+        {
+            LifetimeDistance += Mathf.Max(0, dist);
+            LifetimeAmber += Mathf.Max(0, amber);
+            if (maxCombo > MaxComboEver) MaxComboEver = maxCombo;
+            if (runSeconds > BestSurvivalSeconds) BestSurvivalSeconds = runSeconds;
+            LifetimeSmashed += Mathf.Max(0, smashed);
+            LifetimePowerups += Mathf.Max(0, powerups);
+            TotalRunsPlayed += 1;
+            PlayerPrefs.Save();
+        }
+
+        // 4 Achievements matching the Android 9:16 Reference
+        public static readonly string[] AchievementTitles =
+        {
+            "Corra 5.000 m",
+            "Colete 500 âmbares",
+            "Combo x10",
+            "Fuja da lava por 2 min"
+        };
+
+        public static readonly string[] AchievementDescs =
+        {
+            "Continue correndo para alcançar!",
+            "Junte âmbares na Selva Vulcânica",
+            "Mantenha o combo ativo",
+            "Sobreviva sem cair por 120s"
+        };
+
+        public static readonly int[] AchievementTargets = { 5000, 500, 10, 120 };
+        public static readonly int[] AchievementRewards = { 100, 50, 20, 30 };
+
+        public static int GetAchievementProgress(int idx)
+        {
+            return idx switch
+            {
+                0 => LifetimeDistance,
+                1 => LifetimeAmber,
+                2 => MaxComboEver,
+                3 => BestSurvivalSeconds,
+                _ => 0
+            };
+        }
+
+        public static bool IsAchievementClaimed(int idx) => PlayerPrefs.GetInt($"DD_AchClaim_{idx}", 0) == 1;
+
+        public static bool TryClaimAchievement(int idx)
+        {
+            if (idx < 0 || idx >= AchievementTargets.Length) return false;
+            if (IsAchievementClaimed(idx) || GetAchievementProgress(idx) < AchievementTargets[idx]) return false;
+            PlayerPrefs.SetInt($"DD_AchClaim_{idx}", 1);
+            TotalAmber += AchievementRewards[idx];
+            if (idx == 2) TotalDna += 5;
+            if (idx == 3) EggsInIncubator += 1;
+            PlayerPrefs.Save();
+            return true;
+        }
+
+        public static int ClaimAllAchievements()
+        {
+            int claimed = 0;
+            for (int i = 0; i < AchievementTargets.Length; i++)
+            {
+                if (TryClaimAchievement(i)) claimed++;
+            }
+            return claimed;
+        }
+
+        public static int GetCompletedAchievementCount()
+        {
+            int count = 0;
+            for (int i = 0; i < AchievementTargets.Length; i++)
+            {
+                if (IsAchievementClaimed(i) || GetAchievementProgress(i) >= AchievementTargets[i]) count++;
+            }
+            return count;
+        }
+
+        public static float GetOverallAchievementRatio()
+        {
+            float sum = 0f;
+            for (int i = 0; i < AchievementTargets.Length; i++)
+            {
+                sum += Mathf.Clamp01((float)GetAchievementProgress(i) / AchievementTargets[i]);
+            }
+            return sum / AchievementTargets.Length;
+        }
+
+        // Collection (6 items matching the Android 9:16 Reference: 0=Moeda Dino, 1=Gema Âmbar, 2=Ovo Fóssil, 3=Fragmento Meteoro, 4=Poder Folha, 5=Ímã Mágico)
+        public static readonly string[] CollectionNames =
+        {
+            "MOEDA DINO",
+            "GEMA ÂMBAR",
+            "OVO FÓSSIL",
+            "FRAGMENTO DE METEORO",
+            "PODER FOLHA",
+            "ÍMÃ MÁGICO"
+        };
+
+        // 0 = Comum, 1 = Raro, 2 = Lendário
+        public static readonly int[] CollectionRarities = { 2, 1, 1, 0, 0, 2 };
+        // Category: 0 = Moedas, 1 = Itens
+        public static readonly int[] CollectionCategories = { 0, 0, 1, 1, 1, 1 };
+        public static readonly int[] CollectionTargets = { 200, 80, 40, 150, 100, 20 };
+
+        public static int GetCollectionCount(int idx)
+        {
+            return idx switch
+            {
+                0 => Mathf.Min(CollectionTargets[0], LifetimeDistance / 25),
+                1 => Mathf.Min(CollectionTargets[1], LifetimeAmber / 5),
+                2 => Mathf.Min(CollectionTargets[2], TotalFossils + EggsInIncubator),
+                3 => Mathf.Min(CollectionTargets[3], LifetimeSmashed),
+                4 => Mathf.Min(CollectionTargets[4], TotalRunsPlayed * 5),
+                5 => Mathf.Min(CollectionTargets[5], LifetimePowerups),
+                _ => 0
+            };
+        }
+
+        // Daily Offer (Oferta do Dia — 1x per day)
+        public static bool IsDailyOfferClaimed => PlayerPrefs.GetInt($"DD_DailyOffer_{TodaySeed}", 0) == 1;
+
+        public static bool TryClaimDailyOffer()
+        {
+            if (IsDailyOfferClaimed) return false;
+            PlayerPrefs.SetInt($"DD_DailyOffer_{TodaySeed}", 1);
+            TotalAmber += 75;
+            EggsInIncubator += 1;
+            PlayerPrefs.Save();
+            return true;
+        }
     }
 }

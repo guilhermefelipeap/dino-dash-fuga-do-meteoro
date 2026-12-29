@@ -45,6 +45,9 @@ namespace DinoDash
         private float _comboTimer;
         private float _hitstopTimer;
         private float _titleOrbitTime;
+        private float _runSeconds;
+        private int _maxRunCombo;
+        private int _runPowerups;
 
         private void Awake()
         {
@@ -108,6 +111,9 @@ namespace DinoDash
             SmashedCount = 0;
             Combo = 0;
             _comboTimer = 0f;
+            _runSeconds = 0f;
+            _maxRunCombo = 0;
+            _runPowerups = 0;
             ShockwaveTension = 0.08f;
             LastRunWasRecord = false;
             ReviveUsedThisRun = false;
@@ -257,6 +263,8 @@ namespace DinoDash
 
             float deltaMeters = WorldSpeed * dt * 1.15f;
             Distance += deltaMeters;
+            _runSeconds += dt;
+            if (Combo > _maxRunCombo) _maxRunCombo = Combo;
             float mult = Mathf.Max(1, Mathf.Min(8, 1 + Combo / 3));
             Score += deltaMeters * (Player.FrenzyTimer > 0f ? 4f : 2f) * (1f + (mult - 1) * 0.25f);
 
@@ -388,16 +396,19 @@ namespace DinoDash
             }
             else if (kind == CollectibleKind.PowerMagnet)
             {
+                _runPowerups++;
                 DinoAudioManager.Instance?.PlayPowerup();
                 Player.GrantMagnet(7.5f);
             }
             else if (kind == CollectibleKind.PowerShield)
             {
+                _runPowerups++;
                 DinoAudioManager.Instance?.PlayPowerup();
                 Player.GrantShield(true);
             }
             else if (kind == CollectibleKind.PowerFrenzy)
             {
+                _runPowerups++;
                 DinoAudioManager.Instance?.PlayPowerup();
                 Player.GrantFrenzy(5.0f);
             }
@@ -467,6 +478,9 @@ namespace DinoDash
             DinoSaveSystem.AddMissionProgress(0, finalDist);
             DinoSaveSystem.AddMissionProgress(1, RunAmber);
             DinoSaveSystem.AddMissionProgress(2, SmashedCount);
+
+            // Record lifetime stats for Achievements (Conquistas) & Collection (Coleção)
+            DinoSaveSystem.RecordRunStats(finalDist, RunAmber, _maxRunCombo, Mathf.FloorToInt(_runSeconds), SmashedCount, _runPowerups);
 
             UI?.ShowGameOver();
         }
