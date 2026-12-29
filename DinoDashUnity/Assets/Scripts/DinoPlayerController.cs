@@ -91,8 +91,8 @@ namespace DinoDash
         {
             _gm = gm;
             CacheOriginalMaterials();
+            _selectedSkinIndex = DinoSaveSystem.SelectedSkin;
             SelectDino(DinoSaveSystem.SelectedDino);
-            ApplySkin((SkinId)DinoSaveSystem.SelectedSkin);
             ResetForRun(false);
         }
 
@@ -716,3 +716,4 @@ namespace DinoDash
         }
     }
 }
+

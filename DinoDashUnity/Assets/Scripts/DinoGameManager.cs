@@ -33,6 +33,7 @@ namespace DinoDash
         public float Distance { get; private set; }
         public float Score { get; private set; }
         public int RunAmber { get; private set; }
+        public int RunAmberBonus { get; private set; }
         public int RunEggs { get; private set; }
         public int SmashedCount { get; private set; }
         public int Combo { get; private set; }
@@ -48,6 +49,10 @@ namespace DinoDash
         private float _runSeconds;
         private int _maxRunCombo;
         private int _runPowerups;
+        private int _runAmberPickups, _runMagnet, _runFrenzy;
+        private int _creditedDist, _creditedAmber, _creditedSmashed, _creditedPowerups;
+        private int _creditedPickups, _creditedMagnet, _creditedFrenzy;
+        private bool _runRecorded;
 
         private void Awake()
         {
@@ -57,6 +62,7 @@ namespace DinoDash
 
         private void Start()
         {
+            DinoSaveSystem.EnsureCollectionProgress();
             if (Player != null) Player.Initialize(this);
             if (World != null) World.Initialize(this);
             if (UI != null) UI.Initialize(this);
@@ -77,6 +83,7 @@ namespace DinoDash
             Distance = 0f;
             Score = 0f;
             RunAmber = 0;
+            RunAmberBonus = 0;
             RunEggs = 0;
             SmashedCount = 0;
             Combo = 0;
@@ -107,6 +114,7 @@ namespace DinoDash
             Distance = 0f;
             Score = 0f;
             RunAmber = 0;
+            RunAmberBonus = 0;
             RunEggs = 0;
             SmashedCount = 0;
             Combo = 0;
@@ -114,6 +122,10 @@ namespace DinoDash
             _runSeconds = 0f;
             _maxRunCombo = 0;
             _runPowerups = 0;
+            _runAmberPickups = _runMagnet = _runFrenzy = 0;
+            _creditedDist = _creditedAmber = _creditedSmashed = _creditedPowerups = 0;
+            _creditedPickups = _creditedMagnet = _creditedFrenzy = 0;
+            _runRecorded = false;
             ShockwaveTension = 0.08f;
             LastRunWasRecord = false;
             ReviveUsedThisRun = false;
@@ -142,10 +154,10 @@ namespace DinoDash
 
         public void ClaimDoubleAmber()
         {
-            if (DoubleAmberClaimed || RunAmber <= 0) return;
+            if (State != GameState.Ended || DoubleAmberClaimed || RunAmber <= 0) return;
             DoubleAmberClaimed = true;
             DinoSaveSystem.TotalAmber += RunAmber;
-            RunAmber *= 2;
+            RunAmberBonus = RunAmber;
             DinoAudioManager.Instance?.PlayEgg();
             UI?.ShowGameOver();
         }
@@ -233,7 +245,11 @@ namespace DinoDash
             var kb = Keyboard.current;
             if (kb != null)
             {
-                if ((State == GameState.Title || State == GameState.Ended) && (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame))
+                if (State == GameState.Title && UI != null && UI.IsHubModalOpen)
+                {
+                    if (kb.escapeKey.wasPressedThisFrame) UI.CloseHubModal();
+                }
+                else if ((State == GameState.Title || State == GameState.Ended) && (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame))
                 {
                     StartRun(false);
                     return;
@@ -374,6 +390,7 @@ namespace DinoDash
                 _comboTimer = 2.6f;
                 int gain = Mathf.RoundToInt(1f * Player.CollectUpgradeMult);
                 RunAmber += gain;
+                _runAmberPickups++;
                 Score += 20 + Combo * 4;
                 Player.AddFury(8f);
                 Player.EmitBurst(DinoPalette.AmberGold, 7);
@@ -397,6 +414,7 @@ namespace DinoDash
             else if (kind == CollectibleKind.PowerMagnet)
             {
                 _runPowerups++;
+                _runMagnet++;
                 DinoAudioManager.Instance?.PlayPowerup();
                 Player.GrantMagnet(7.5f);
             }
@@ -409,6 +427,7 @@ namespace DinoDash
             else if (kind == CollectibleKind.PowerFrenzy)
             {
                 _runPowerups++;
+                _runFrenzy++;
                 DinoAudioManager.Instance?.PlayPowerup();
                 Player.GrantFrenzy(5.0f);
             }
@@ -438,6 +457,7 @@ namespace DinoDash
 
         public void TriggerLavaFallGameOver()
         {
+            if (State != GameState.Playing) return;
             TriggerGameOver(ObstacleKind.LavaGeyser);
             LastGameOverReason = "Pulou para fora da ponte e caiu na lava incandescente!";
             UI?.ShowGameOver();
@@ -445,6 +465,7 @@ namespace DinoDash
 
         public void TriggerGameOver(ObstacleKind hitKind)
         {
+            if (State != GameState.Playing) return;
             State = GameState.Ended;
             Time.timeScale = 1f;
             DinoAudioManager.Instance?.PlayGameOver();
@@ -472,17 +493,32 @@ namespace DinoDash
             if (IsDailyChallengeRun && finalScore > DinoSaveSystem.DailyBestScore)
                 DinoSaveSystem.DailyBestScore = finalScore;
 
-            DinoSaveSystem.TotalAmber += RunAmber;
-
-            // Update Daily Missions progress (0=500m dist, 1=40 ambers, 2=5 smashes)
-            DinoSaveSystem.AddMissionProgress(0, finalDist);
-            DinoSaveSystem.AddMissionProgress(1, RunAmber);
-            DinoSaveSystem.AddMissionProgress(2, SmashedCount);
-
-            // Record lifetime stats for Achievements (Conquistas) & Collection (Coleção)
-            DinoSaveSystem.RecordRunStats(finalDist, RunAmber, _maxRunCombo, Mathf.FloorToInt(_runSeconds), SmashedCount, _runPowerups);
+            // Revive keeps cumulative run counters; credit only the new segment.
+            int distDelta = Mathf.Max(0, finalDist - _creditedDist);
+            int amberDelta = Mathf.Max(0, RunAmber - _creditedAmber);
+            int smashDelta = Mathf.Max(0, SmashedCount - _creditedSmashed);
+            DinoSaveSystem.TotalAmber += amberDelta;
+            DinoSaveSystem.AddMissionProgress(0, distDelta);
+            DinoSaveSystem.AddMissionProgress(1, amberDelta);
+            DinoSaveSystem.AddMissionProgress(2, smashDelta);
+            DinoSaveSystem.AddCollectionProgress(0, _runAmberPickups - _creditedPickups);
+            DinoSaveSystem.AddCollectionProgress(1, amberDelta);
+            DinoSaveSystem.AddCollectionProgress(3, smashDelta);
+            DinoSaveSystem.AddCollectionProgress(4, _runFrenzy - _creditedFrenzy);
+            DinoSaveSystem.AddCollectionProgress(5, _runMagnet - _creditedMagnet);
+            DinoSaveSystem.RecordRunStats(distDelta, amberDelta, Mathf.Max(_maxRunCombo, Combo),
+                Mathf.FloorToInt(_runSeconds), smashDelta, Mathf.Max(0, _runPowerups - _creditedPowerups), !_runRecorded);
+            _creditedDist = finalDist;
+            _creditedAmber = RunAmber;
+            _creditedSmashed = SmashedCount;
+            _creditedPowerups = _runPowerups;
+            _creditedPickups = _runAmberPickups;
+            _creditedMagnet = _runMagnet;
+            _creditedFrenzy = _runFrenzy;
+            _runRecorded = true;
 
             UI?.ShowGameOver();
         }
     }
 }
+

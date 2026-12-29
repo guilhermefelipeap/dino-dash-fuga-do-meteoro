@@ -47,7 +47,14 @@ namespace DinoDash
         public static int EggsInIncubator
         {
             get => PlayerPrefs.GetInt("DD_Eggs", 1); // Start with 1 free egg ready to hatch!
-            set { PlayerPrefs.SetInt("DD_Eggs", Mathf.Max(0, value)); PlayerPrefs.Save(); }
+            set
+            {
+                int gain = Mathf.Max(0, value - EggsInIncubator);
+                EnsureCollectionProgress();
+                PlayerPrefs.SetInt("DD_Eggs", Mathf.Max(0, value));
+                AddCollectionProgress(2, gain);
+                PlayerPrefs.Save();
+            }
         }
 
         public static int SelectedDino
@@ -90,6 +97,7 @@ namespace DinoDash
 
         public static bool TryUnlockDino(int idx)
         {
+            if (idx < 0 || idx >= DinoAmberCosts.Length) return false;
             if (IsDinoUnlocked(idx)) return true;
             int amberCost = DinoAmberCosts[Mathf.Clamp(idx, 0, DinoAmberCosts.Length - 1)];
             int dnaCost = DinoDnaCosts[Mathf.Clamp(idx, 0, DinoDnaCosts.Length - 1)];
@@ -234,7 +242,7 @@ namespace DinoDash
             private set { PlayerPrefs.SetInt("DD_RunsPlayed", value); }
         }
 
-        public static void RecordRunStats(int dist, int amber, int maxCombo, int runSeconds, int smashed, int powerups)
+        public static void RecordRunStats(int dist, int amber, int maxCombo, int runSeconds, int smashed, int powerups, bool countRun = true)
         {
             LifetimeDistance += Mathf.Max(0, dist);
             LifetimeAmber += Mathf.Max(0, amber);
@@ -242,7 +250,7 @@ namespace DinoDash
             if (runSeconds > BestSurvivalSeconds) BestSurvivalSeconds = runSeconds;
             LifetimeSmashed += Mathf.Max(0, smashed);
             LifetimePowerups += Mathf.Max(0, powerups);
-            TotalRunsPlayed += 1;
+            if (countRun) TotalRunsPlayed += 1;
             PlayerPrefs.Save();
         }
 
@@ -339,18 +347,59 @@ namespace DinoDash
         public static readonly int[] CollectionCategories = { 0, 0, 1, 1, 1, 1 };
         public static readonly int[] CollectionTargets = { 200, 80, 40, 150, 100, 20 };
 
+        public static readonly string[] CollectionSources =
+        {
+            "Pegue cristais de âmbar na corrida",
+            "Ganhe âmbar durante as corridas",
+            "Obtenha ovos para a incubadora",
+            "Destrua obstáculos durante a fuga",
+            "Colete o poder de Fúria",
+            "Colete o ímã durante a corrida"
+        };
+
+        // Preserve the old displayed progress once; future progress comes from real events.
+        public static void EnsureCollectionProgress()
+        {
+            if (PlayerPrefs.GetInt("DD_CollectionVersion", 0) >= 1) return;
+            int[] legacy = { LifetimeDistance / 25, LifetimeAmber / 5, TotalFossils + EggsInIncubator,
+                LifetimeSmashed, TotalRunsPlayed * 5, LifetimePowerups };
+            for (int i = 0; i < CollectionTargets.Length; i++)
+                PlayerPrefs.SetInt($"DD_Collection_{i}", Mathf.Clamp(legacy[i], 0, CollectionTargets[i]));
+            PlayerPrefs.SetInt("DD_CollectionVersion", 1);
+            PlayerPrefs.Save();
+        }
+
         public static int GetCollectionCount(int idx)
         {
-            return idx switch
-            {
-                0 => Mathf.Min(CollectionTargets[0], LifetimeDistance / 25),
-                1 => Mathf.Min(CollectionTargets[1], LifetimeAmber / 5),
-                2 => Mathf.Min(CollectionTargets[2], TotalFossils + EggsInIncubator),
-                3 => Mathf.Min(CollectionTargets[3], LifetimeSmashed),
-                4 => Mathf.Min(CollectionTargets[4], TotalRunsPlayed * 5),
-                5 => Mathf.Min(CollectionTargets[5], LifetimePowerups),
-                _ => 0
-            };
+            if (idx < 0 || idx >= CollectionTargets.Length) return 0;
+            EnsureCollectionProgress();
+            return Mathf.Clamp(PlayerPrefs.GetInt($"DD_Collection_{idx}", 0), 0, CollectionTargets[idx]);
+        }
+
+        // Callers flush with PlayerPrefs.Save at the end of the run or inventory update.
+        public static void AddCollectionProgress(int idx, int delta)
+        {
+            if (idx < 0 || idx >= CollectionTargets.Length || delta <= 0) return;
+            int current = GetCollectionCount(idx);
+            PlayerPrefs.SetInt($"DD_Collection_{idx}", current + Mathf.Min(delta, CollectionTargets[idx] - current));
+        }
+
+        public static int GetCollectionReward(int idx)
+        {
+            if (idx < 0 || idx >= CollectionRarities.Length) return 0;
+            return 25 * (CollectionRarities[idx] + 1);
+        }
+
+        public static bool IsCollectionRewardClaimed(int idx) => PlayerPrefs.GetInt($"DD_CollectionClaim_{idx}", 0) == 1;
+
+        public static bool TryClaimCollectionReward(int idx)
+        {
+            if (idx < 0 || idx >= CollectionTargets.Length || IsCollectionRewardClaimed(idx)
+                || GetCollectionCount(idx) < CollectionTargets[idx]) return false;
+            PlayerPrefs.SetInt($"DD_CollectionClaim_{idx}", 1);
+            TotalAmber += GetCollectionReward(idx);
+            PlayerPrefs.Save();
+            return true;
         }
 
         // Daily Offer (Oferta do Dia — 1x per day)
@@ -367,3 +416,4 @@ namespace DinoDash
         }
     }
 }
+
