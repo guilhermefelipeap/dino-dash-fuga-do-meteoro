@@ -38,6 +38,18 @@ namespace DinoDash
         private Sprite _sprIconMagnet;
         private Sprite _sprIconTrophy;
         private readonly Sprite[] _sprDinoPortraits = new Sprite[5];
+        private readonly Sprite[] _sprDinoPlates = new Sprite[5];
+
+        // Exact UI Sprites extracted directly from User's Approved Reference Images
+        private Sprite _sprBtnBackWood;
+        private Sprite _sprHeaderLoja;
+        private Sprite _sprHeaderConquistas;
+        private Sprite _sprHeaderColecao;
+        private Sprite _sprBtnOfertaDia;
+        private Sprite _sprBtnResgatarTudo;
+        private Sprite _sprBtnVerRecompensas;
+        private readonly Sprite[] _sprAchMedals = new Sprite[4];
+        private readonly Sprite[] _sprColCards = new Sprite[6];
 
         // Dynamic Android SafeArea container
         private RectTransform _safeAreaRoot;
@@ -205,6 +217,33 @@ namespace DinoDash
             _sprDinoPortraits[2] = LoadUiSprite("portrait_trike");
             _sprDinoPortraits[3] = LoadUiSprite("portrait_ankylo");
             _sprDinoPortraits[4] = LoadUiSprite("portrait_ptero");
+
+            _sprDinoPlates[0] = LoadUiSprite("plate_rex");
+            _sprDinoPlates[1] = LoadUiSprite("plate_veloci");
+            _sprDinoPlates[2] = LoadUiSprite("plate_trike");
+            _sprDinoPlates[3] = LoadUiSprite("plate_ankylo");
+            _sprDinoPlates[4] = LoadUiSprite("plate_ptero");
+
+            // Exact assets extracted from user's approved 3-screen reference
+            _sprBtnBackWood = LoadUiSprite("btn_back_wood");
+            _sprHeaderLoja = LoadUiSprite("header_loja");
+            _sprHeaderConquistas = LoadUiSprite("header_conquistas");
+            _sprHeaderColecao = LoadUiSprite("header_colecao");
+            _sprBtnOfertaDia = LoadUiSprite("btn_oferta_dia");
+            _sprBtnResgatarTudo = LoadUiSprite("btn_resgatar_tudo");
+            _sprBtnVerRecompensas = LoadUiSprite("btn_ver_recompensas");
+
+            _sprAchMedals[0] = LoadUiSprite("medal_dino");
+            _sprAchMedals[1] = LoadUiSprite("medal_dino");
+            _sprAchMedals[2] = LoadUiSprite("medal_combo");
+            _sprAchMedals[3] = LoadUiSprite("medal_volcano");
+
+            _sprColCards[0] = LoadUiSprite("col_card_0_moeda");
+            _sprColCards[1] = LoadUiSprite("col_card_1_ambar");
+            _sprColCards[2] = LoadUiSprite("col_card_2_ovo");
+            _sprColCards[3] = LoadUiSprite("col_card_3_meteoro");
+            _sprColCards[4] = LoadUiSprite("col_card_4_folha");
+            _sprColCards[5] = LoadUiSprite("col_card_5_ima");
         }
 
         private static Sprite GenerateRoundedSprite(int size, int radius)
@@ -381,15 +420,14 @@ namespace DinoDash
                 cardRt.anchoredPosition = new Vector2(xPos, -102f);
                 _dinoCardBgs[i] = cardRt.GetComponent<Image>();
 
-                // Official Dino Portrait inside the frame
-                MakeIcon("Portrait", cardRt, _sprDinoPortraits[i], new Vector2(0f, 6f), new Vector2(132f, 132f));
+                // Official Dino Portrait + Official Name Plate inside the frame
+                MakeIcon("Portrait", cardRt, _sprDinoPortraits[i], new Vector2(0f, 16f), new Vector2(126f, 126f));
+                MakeIcon("NamePlate", cardRt, _sprDinoPlates[i], new Vector2(0f, -48f), new Vector2(148f, 52f));
 
                 var btn = cardRt.gameObject.AddComponent<Button>();
                 btn.onClick.AddListener(() => _gm.SelectDino(idx));
 
-                var nameTxt = MakeText("Name", cardRt, spec.Name.ToUpper(), 20, DinoPalette.UiTextLight, new Vector2(0f, -52f), new Vector2(160f, 28f), FontStyles.Bold);
-                AddTextOutline(nameTxt, DinoPalette.UiOutlineDark, 2f);
-                _dinoCostLabels[i] = MakeText("Cost", cardRt, "LIVRE", 14, DinoPalette.AmberGold, new Vector2(0f, -74f), new Vector2(162f, 24f), FontStyles.Bold);
+                _dinoCostLabels[i] = MakeText("Cost", cardRt, "LIVRE", 13, DinoPalette.AmberGold, new Vector2(0f, -76f), new Vector2(162f, 22f), FontStyles.Bold);
                 AddTextOutline(_dinoCostLabels[i], DinoPalette.UiOutlineDark, 1.5f);
             }
 
@@ -599,17 +637,15 @@ namespace DinoDash
             frame.offsetMin = new Vector2(20f, 20f);
             frame.offsetMax = new Vector2(-20f, -20f);
 
-            // Header: Back Button + "LOJA" Plaque + Currency Pills
-            var header = MakeRect("ShopHeader", frame, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(20f, -124f), new Vector2(-20f, -16f));
-            var backBtn = MakeStyledButton("ShopBack", header, "◄", DinoPalette.UiWood, DinoPalette.UiAmberBorder, DinoPalette.UiTextLight, Vector2.zero, new Vector2(88f, 88f), 36, () => OpenShop(false));
+            // Header: Exact Wood Back Button + Exact "LOJA" Plaque + Currency Pills
+            var header = MakeRect("ShopHeader", frame, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(20f, -130f), new Vector2(-20f, -16f));
+            var backBtn = MakeSpriteButton("ShopBack", header, "", _sprBtnBackWood, DinoPalette.UiWood, DinoPalette.UiTextLight, Vector2.zero, new Vector2(92f, 92f), 36, () => OpenShop(false), false);
             var bRt = backBtn.GetComponent<RectTransform>();
             bRt.anchorMin = new Vector2(0f, 0.5f); bRt.anchorMax = new Vector2(0f, 0.5f); bRt.pivot = new Vector2(0f, 0.5f);
             bRt.anchoredPosition = Vector2.zero;
 
-            var titlePlaque = MakeStyledPanel("ShopTitlePlaque", header, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(360f, 88f), DinoPalette.UiWoodDark, DinoPalette.UiBronzeBorder, 3.5f);
-            titlePlaque.anchoredPosition = new Vector2(-60f, 0f);
-            var sTitle = MakeText("ShopTitle", titlePlaque, "LOJA", 48, DinoPalette.UiCtaAmberGlow, Vector2.zero, new Vector2(320f, 70f), FontStyles.Bold);
-            AddTextOutline(sTitle, DinoPalette.UiOutlineDark, 3f);
+            var titlePlaque = MakeSpritePanel("ShopTitlePlaque", header, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(390f, 114f), _sprHeaderLoja, DinoPalette.UiWoodDark, false);
+            titlePlaque.anchoredPosition = new Vector2(-55f, 0f);
 
             var curCol = MakeRect("ShopCurCol", header, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-260f, -46f), new Vector2(0f, 46f));
             var ambPill = MakeStyledPanel("ShopAmb", curCol, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(250f, 42f), DinoPalette.UiPill, DinoPalette.UiBronzeBorder, 2f);
@@ -722,8 +758,8 @@ namespace DinoDash
             });
             _shopOffersTab.SetActive(false);
 
-            // Bottom Footer: OFERTA DO DIA button + Countdown (Nano Banana 3 Gold CTA)
-            var footerBtn = MakeSpriteButton("ShopFooterOffer", frame, "OFERTA DO DIA", _sprGoldCta, DinoPalette.UiCtaAmber, DinoPalette.UiTextLight, Vector2.zero, new Vector2(780f, 98f), 36, () => SelectShopTab(2));
+            // Bottom Footer: Exact OFERTA DO DIA art button + Countdown
+            var footerBtn = MakeSpriteButton("ShopFooterOffer", frame, "", _sprBtnOfertaDia, DinoPalette.UiCtaAmber, DinoPalette.UiTextLight, Vector2.zero, new Vector2(680f, 126f), 36, () => SelectShopTab(2), false);
             var fRt = footerBtn.GetComponent<RectTransform>();
             fRt.anchorMin = new Vector2(0.5f, 0f); fRt.anchorMax = new Vector2(0.5f, 0f); fRt.pivot = new Vector2(0.5f, 0f);
             fRt.anchoredPosition = new Vector2(0f, 64f);
@@ -748,16 +784,14 @@ namespace DinoDash
             frame.offsetMin = new Vector2(20f, 20f);
             frame.offsetMax = new Vector2(-20f, -20f);
 
-            // Header: Back + CONQUISTAS + Counter Badge (X / 4)
-            var header = MakeRect("AchHeader", frame, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(20f, -124f), new Vector2(-20f, -16f));
-            var backBtn = MakeStyledButton("AchBack", header, "◄", DinoPalette.UiWood, DinoPalette.UiAmberBorder, DinoPalette.UiTextLight, Vector2.zero, new Vector2(88f, 88f), 36, () => OpenAchievements(false));
+            // Header: Exact Wood Back + Exact CONQUISTAS Plaque + Counter Badge
+            var header = MakeRect("AchHeader", frame, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(20f, -130f), new Vector2(-20f, -16f));
+            var backBtn = MakeSpriteButton("AchBack", header, "", _sprBtnBackWood, DinoPalette.UiWood, DinoPalette.UiTextLight, Vector2.zero, new Vector2(92f, 92f), 36, () => OpenAchievements(false), false);
             var bRt = backBtn.GetComponent<RectTransform>();
             bRt.anchorMin = new Vector2(0f, 0.5f); bRt.anchorMax = new Vector2(0f, 0.5f); bRt.pivot = new Vector2(0f, 0.5f);
             bRt.anchoredPosition = Vector2.zero;
 
-            var titlePlaque = MakeStyledPanel("AchPlaque", header, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(480f, 88f), DinoPalette.UiWoodDark, DinoPalette.UiBronzeBorder, 3.5f);
-            var aTitle = MakeText("AchTitle", titlePlaque, "CONQUISTAS", 42, DinoPalette.UiCtaAmberGlow, Vector2.zero, new Vector2(450f, 66f), FontStyles.Bold);
-            AddTextOutline(aTitle, DinoPalette.UiOutlineDark, 3f);
+            var titlePlaque = MakeSpritePanel("AchPlaque", header, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(460f, 118f), _sprHeaderConquistas, DinoPalette.UiWoodDark, false);
 
             var countPill = MakeStyledPanel("AchCountPill", header, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(180f, 66f), DinoPalette.UiPill, DinoPalette.UiBronzeBorder, 2.5f);
             countPill.pivot = new Vector2(1f, 0.5f); countPill.anchoredPosition = Vector2.zero;
@@ -783,8 +817,7 @@ namespace DinoDash
             _achOverallFill.color = DinoPalette.UiCtaAmber;
             MakeIcon("OvMeteor", overallCard, _sprIconMeteor, new Vector2(280f, -18f), new Vector2(52f, 52f));
 
-            // 4 Achievement Rows (Nano Banana 3 Wood Cards + Real Icons)
-            Sprite[] achIcons = { _sprIconCoin, _sprIconAmber, _sprIconMeteor, _sprIconEgg };
+            // 4 Achievement Rows (Wood Cards + Exact Medals from Reference)
             var listArea = MakeRect("AchListArea", frame, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(24f, 168f), new Vector2(-24f, -298f));
             for (int i = 0; i < 4; i++)
             {
@@ -792,8 +825,8 @@ namespace DinoDash
                 float yAnchor = 1f - (i + 0.5f) / 4f;
                 var row = MakeSpritePanel($"AchRow_{i}", listArea, new Vector2(0.5f, yAnchor), new Vector2(0.5f, yAnchor), new Vector2(960f, 232f), _sprWoodCard, DinoPalette.UiWoodDark, true);
 
-                // Left Real 3D Icon Emblem
-                MakeIcon($"AchIcon_{i}", row, achIcons[i], new Vector2(-384f, 0f), new Vector2(124f, 124f));
+                // Left Exact Medal Art from User Reference
+                MakeIcon($"AchIcon_{i}", row, _sprAchMedals[i], new Vector2(-384f, 0f), new Vector2(138f, 138f));
 
                 // Center Title + Description + Orange Progress Bar
                 var tTxt = MakeText("Title", row, DinoSaveSystem.AchievementTitles[i], 28, DinoPalette.UiTextLight, new Vector2(-30f, 58f), new Vector2(540f, 40f), FontStyles.Bold, TextAlignmentOptions.Left);
@@ -825,8 +858,8 @@ namespace DinoDash
                 _achRowClaimLabels[i] = claimBtn.GetComponentInChildren<TMP_Text>();
             }
 
-            // Bottom Footer: RESGATAR TUDO (Nano Banana 3 Gold CTA)
-            var claimAllBtn = MakeSpriteButton("ClaimAllAchBtn", frame, "RESGATAR TUDO", _sprGoldCta, DinoPalette.UiCtaAmber, DinoPalette.UiTextLight, Vector2.zero, new Vector2(780f, 102f), 36, () =>
+            // Bottom Footer: Exact RESGATAR TUDO art button
+            var claimAllBtn = MakeSpriteButton("ClaimAllAchBtn", frame, "", _sprBtnResgatarTudo, DinoPalette.UiCtaAmber, DinoPalette.UiTextLight, Vector2.zero, new Vector2(680f, 132f), 36, () =>
             {
                 int n = DinoSaveSystem.ClaimAllAchievements();
                 if (n > 0)
@@ -861,17 +894,15 @@ namespace DinoDash
             frame.offsetMin = new Vector2(20f, 20f);
             frame.offsetMax = new Vector2(-20f, -20f);
 
-            // Header: Back + COLEÇÃO + Amber Pill
-            var header = MakeRect("ColHeader", frame, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(20f, -124f), new Vector2(-20f, -16f));
-            var backBtn = MakeStyledButton("ColBack", header, "◄", DinoPalette.UiWood, DinoPalette.UiAmberBorder, DinoPalette.UiTextLight, Vector2.zero, new Vector2(88f, 88f), 36, () => OpenCollection(false));
+            // Header: Exact Wood Back + Exact COLEÇÃO Plaque + Amber Pill
+            var header = MakeRect("ColHeader", frame, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(20f, -130f), new Vector2(-20f, -16f));
+            var backBtn = MakeSpriteButton("ColBack", header, "", _sprBtnBackWood, DinoPalette.UiWood, DinoPalette.UiTextLight, Vector2.zero, new Vector2(92f, 92f), 36, () => OpenCollection(false), false);
             var bRt = backBtn.GetComponent<RectTransform>();
             bRt.anchorMin = new Vector2(0f, 0.5f); bRt.anchorMax = new Vector2(0f, 0.5f); bRt.pivot = new Vector2(0f, 0.5f);
             bRt.anchoredPosition = Vector2.zero;
 
-            var titlePlaque = MakeStyledPanel("ColPlaque", header, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(400f, 88f), DinoPalette.UiWoodDark, DinoPalette.UiBronzeBorder, 3.5f);
+            var titlePlaque = MakeSpritePanel("ColPlaque", header, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(420f, 118f), _sprHeaderColecao, DinoPalette.UiWoodDark, false);
             titlePlaque.anchoredPosition = new Vector2(-40f, 0f);
-            var cTitle = MakeText("ColTitle", titlePlaque, "COLEÇÃO", 44, DinoPalette.UiCtaAmberGlow, Vector2.zero, new Vector2(360f, 66f), FontStyles.Bold);
-            AddTextOutline(cTitle, DinoPalette.UiOutlineDark, 3f);
 
             var ambPill = MakeStyledPanel("ColAmb", header, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(240f, 66f), DinoPalette.UiPill, DinoPalette.UiBronzeBorder, 2.5f);
             ambPill.pivot = new Vector2(1f, 0.5f); ambPill.anchoredPosition = Vector2.zero;
@@ -888,46 +919,29 @@ namespace DinoDash
                 _colTabBgs[f] = fBtn.GetComponent<Image>();
             }
 
-            // 2x3 Rarity Cards Grid (Nano Banana 3 Gold / Silver / Bronze Frames + Real 3D Icons!)
+            // 2x3 Rarity Cards Grid (Exact Cards from User's Approved Reference + Live Dynamic Counter Pill!)
             var gridArea = MakeRect("ColGrid", frame, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(24f, 186f), new Vector2(-24f, -222f));
-            string[] rarityLabels = { "COMUM", "RARO", "LENDÁRIO" };
-            Color[] rarityColors = { DinoPalette.RarityCommon, DinoPalette.RarityRare, DinoPalette.RarityLegendary };
-            Sprite[] rarityFrames = { _sprFrameCommon, _sprFrameRare, _sprFrameLegendary };
-            Sprite[] itemIcons = { _sprIconCoin, _sprIconAmber, _sprIconEgg, _sprIconMeteor, _sprIconLeaf, _sprIconMagnet };
 
             for (int i = 0; i < 6; i++)
             {
                 int col = i % 2;
                 int row = i / 2;
-                int rar = DinoSaveSystem.CollectionRarities[i];
-                Color rarCol = rarityColors[rar];
-
                 float xAnchor = col == 0 ? 0.255f : 0.745f;
                 float yAnchor = row == 0 ? 0.83f : row == 1 ? 0.50f : 0.17f;
 
-                var card = MakeSpritePanel($"ColCard_{i}", gridArea, new Vector2(xAnchor, yAnchor), new Vector2(xAnchor, yAnchor), new Vector2(464f, 348f), rarityFrames[rar], DinoPalette.UiWoodDark, true);
+                var card = MakeSpritePanel($"ColCard_{i}", gridArea, new Vector2(xAnchor, yAnchor), new Vector2(xAnchor, yAnchor), new Vector2(456f, 386f), _sprColCards[i], DinoPalette.UiWoodDark, false);
                 _colCards[i] = card.gameObject;
 
-                // Top-Right Counter
-                _colCardCounts[i] = MakeText("Count", card, $"0 / {DinoSaveSystem.CollectionTargets[i]}", 22, DinoPalette.UiTextLight, new Vector2(110f, 128f), new Vector2(190f, 34f), FontStyles.Bold, TextAlignmentOptions.Right);
-                AddTextOutline(_colCardCounts[i], DinoPalette.UiOutlineDark, 1.8f);
-
-                // Center Real 3D Cartoon Icon
-                MakeIcon($"ColIcon_{i}", card, itemIcons[i], new Vector2(0f, 24f), new Vector2(168f, 168f));
-
-                // Item Name
-                var nTxt = MakeText("Name", card, DinoSaveSystem.CollectionNames[i], 23, DinoPalette.UiTextLight, new Vector2(0f, -84f), new Vector2(410f, 38f), FontStyles.Bold);
-                AddTextOutline(nTxt, DinoPalette.UiOutlineDark, 2f);
-
-                // Bottom Rarity Tag Banner
-                var tag = MakeStyledPanel("RarityTag", card, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(246f, 42f), rarCol, DinoPalette.UiOutlineDark, 2f);
-                tag.pivot = new Vector2(0.5f, 0f);
-                tag.anchoredPosition = new Vector2(0f, 20f);
-                MakeText("TagTxt", tag, rarityLabels[rar], 21, DinoPalette.UiTextDark, Vector2.zero, new Vector2(230f, 34f), FontStyles.Bold);
+                // Clean dark pill covering the static counter in top-right with LIVE player count
+                var cntPill = MakeStyledPanel("CountPill", card, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(168f, 44f), DinoPalette.UiDeepNight, DinoPalette.UiBronzeBorder, 1.5f);
+                cntPill.pivot = new Vector2(1f, 1f);
+                cntPill.anchoredPosition = new Vector2(-28f, -20f);
+                _colCardCounts[i] = MakeText("Count", cntPill, $"0 / {DinoSaveSystem.CollectionTargets[i]}", 22, DinoPalette.UiTextLight, Vector2.zero, new Vector2(154f, 36f), FontStyles.Bold);
+                AddTextOutline(_colCardCounts[i], DinoPalette.UiOutlineDark, 1.5f);
             }
 
-            // Bottom Footer: VER RECOMPENSAS + Rarity Legend
-            var rewBtn = MakeSpriteButton("ColRewardsBtn", frame, "VER RECOMPENSAS", _sprWoodCard, DinoPalette.UiWood, DinoPalette.UiTextLight, Vector2.zero, new Vector2(760f, 88f), 30, () =>
+            // Bottom Footer: Exact VER RECOMPENSAS art button + Rarity Legend
+            var rewBtn = MakeSpriteButton("ColRewardsBtn", frame, "", _sprBtnVerRecompensas, DinoPalette.UiWood, DinoPalette.UiTextLight, Vector2.zero, new Vector2(680f, 118f), 30, () =>
             {
                 OpenCollection(false);
                 OpenAchievements(true);
