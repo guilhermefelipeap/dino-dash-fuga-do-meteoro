@@ -321,19 +321,19 @@ namespace DinoDash
 
         private void SpawnSideScenery()
         {
-            // Build continuous tiled 3D Main Bridge from widened original Hunyuan Prop_Bridge.fbx segments (interlocked seamlessly!)
+            // Build continuous tiled 3D Main Bridge from natural-proportion original Hunyuan Prop_Bridge.fbx segments!
             if (PrefabMainBridgeSegment != null)
             {
-                for (int i = 0; i < 28; i++)
+                for (int i = 0; i < 24; i++)
                 {
-                    float z = -10f + i * 4.65f;
-                    var seg = Instantiate(PrefabMainBridgeSegment, new Vector3(0f, -0.32f, z), PrefabMainBridgeSegment.transform.rotation, transform);
+                    float z = -10f + i * 6.35f;
+                    var seg = Instantiate(PrefabMainBridgeSegment, new Vector3(0f, -0.42f, z), PrefabMainBridgeSegment.transform.rotation, transform);
                     seg.SetActive(true);
                     _bridgeDeckSegments.Add(seg.transform);
                 }
             }
 
-            // Giant prehistoric ribcage bones rising straight out of the molten lava sea surrounding BOTH sides of the wide bridge!
+            // Giant prehistoric ribcage bones rising straight out of the molten lava sea surrounding BOTH sides of the bridge!
             for (int i = 0; i < 24; i++)
             {
                 float z = -10f + i * 5.8f;
@@ -344,7 +344,7 @@ namespace DinoDash
                         : (i % 6 == 1 && PrefabRockPillar != null) ? PrefabRockPillar
                         : PrefabPalmTree;
                     if (src == null) continue;
-                    float x = isRib ? side * (10.4f + (i % 2) * 2.2f) : side * (11.2f + (i % 3) * 2.5f);
+                    float x = isRib ? side * (7.6f + (i % 2) * 2.1f) : side * (9.0f + (i % 3) * 2.4f);
                     float y = isRib ? -3.35f : -3.45f;
                     float yaw = isRib ? (side > 0 ? 12f : 168f) + (i % 3) * 8f : side * 18f + (i * 23f);
                     var go = Instantiate(src, new Vector3(x, y, z), Quaternion.Euler(0f, yaw, 0f), transform);
@@ -472,7 +472,7 @@ namespace DinoDash
                 if (seg == null) continue;
                 Vector3 p = seg.position;
                 p.z -= scrollSpeed * dt;
-                if (p.z < -16f) p.z += _bridgeDeckSegments.Count * 4.65f;
+                if (p.z < -16f) p.z += _bridgeDeckSegments.Count * 6.35f;
                 seg.position = p;
             }
 
@@ -812,7 +812,7 @@ namespace DinoDash
                 PlumePivot = plume,
                 WarningRing = ring,
                 Lane = lane,
-                Width = 1.9f,
+                Width = 1.25f,
                 Height = (kind == ObstacleKind.Log || kind == ObstacleKind.BoneBarrier) ? 0.95f : kind == ObstacleKind.Pterodactyl ? 0.85f : kind == ObstacleKind.Boulder ? 1.45f : 2.1f,
                 LengthZ = (kind == ObstacleKind.Log || kind == ObstacleKind.BoneBarrier) ? 1.15f : 1.55f,
                 BaseY = y,

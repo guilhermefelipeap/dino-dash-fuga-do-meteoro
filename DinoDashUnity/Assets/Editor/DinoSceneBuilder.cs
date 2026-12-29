@@ -133,7 +133,7 @@ namespace DinoDash.Editor
             for (int pz = 0; pz < 10; pz++)
             {
                 float zPos = -4f + pz * 14f;
-                foreach (float px in new[] { -4.4f, 4.4f })
+                foreach (float px in new[] { -2.45f, 2.45f })
                 {
                     var pillar = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                     pillar.name = $"BridgePillar_{pz}_{px}";
@@ -215,9 +215,9 @@ namespace DinoDash.Editor
             var templatesRoot = new GameObject("AssetTemplates");
             templatesRoot.transform.SetParent(worldRoot.transform, false);
 
-            worldMgr.PrefabLog = SpawnTemplate("Assets/Art/Models/Prop_Log.fbx", templatesRoot.transform, new Vector3(1.05f, 0.85f, 0.90f), Vector3.zero, "Prop_Log", litShader);
-            worldMgr.PrefabBoneObstacle = SpawnTemplate("Assets/Art/Models/Env_FossilRib.fbx", templatesRoot.transform, new Vector3(0.46f, 0.40f, 0.45f), new Vector3(0f, 90f, 0f), null, litShader);
-            worldMgr.PrefabBoulder = SpawnTemplate("Assets/Art/Models/Prop_Boulder.fbx", templatesRoot.transform, Vector3.one, Vector3.zero, "Prop_Boulder", litShader);
+            worldMgr.PrefabLog = SpawnTemplate("Assets/Art/Models/Prop_Log.fbx", templatesRoot.transform, new Vector3(0.72f, 0.72f, 0.72f), Vector3.zero, "Prop_Log", litShader);
+            worldMgr.PrefabBoneObstacle = SpawnTemplate("Assets/Art/Models/Env_FossilRib.fbx", templatesRoot.transform, new Vector3(0.32f, 0.32f, 0.34f), new Vector3(0f, 90f, 0f), null, litShader);
+            worldMgr.PrefabBoulder = SpawnTemplate("Assets/Art/Models/Prop_Boulder.fbx", templatesRoot.transform, new Vector3(0.74f, 0.74f, 0.74f), Vector3.zero, "Prop_Boulder", litShader);
             worldMgr.PrefabRockPillar = SpawnTemplate("Assets/Art/Models/Env_RockPillar.fbx", templatesRoot.transform, Vector3.one, Vector3.zero, null, litShader);
             worldMgr.PrefabPterodactyl = SpawnTemplate("Assets/Art/Models/Enemy_Pterodactyl.fbx", templatesRoot.transform, Vector3.one, Vector3.zero, "Enemy_Pterodactyl", litShader);
             worldMgr.PrefabMeteor = SpawnTemplate("Assets/Art/Models/Hazard_Meteor.fbx", templatesRoot.transform, Vector3.one * 1.15f, Vector3.zero, null, litShader);
@@ -235,13 +235,13 @@ namespace DinoDash.Editor
                 foreach (var r in worldMgr.PrefabPalmTree.GetComponentsInChildren<Renderer>(true))
                     if (r.gameObject.name.Contains("Frond")) r.sharedMaterial = matPalmLeaf;
 
-            // Widened 3D Hunyuan Prop_Bridge.fbx segment for the main 3-lane bridge deck (real sculpted planks + original PBR texture + posts/ropes along Left & Right edges!)
-            worldMgr.PrefabMainBridgeSegment = SpawnTemplate("Assets/Art/Models/Prop_Bridge.fbx", templatesRoot.transform, new Vector3(3.65f, 0.82f, 1.06f), Vector3.zero, "Prop_Bridge", litShader);
+            // Natural-proportion 3D Hunyuan Prop_Bridge.fbx segment for the main 3-lane bridge deck (zero texture stretching!)
+            worldMgr.PrefabMainBridgeSegment = SpawnTemplate("Assets/Art/Models/Prop_Bridge.fbx", templatesRoot.transform, new Vector3(2.15f, 1.05f, 1.45f), Vector3.zero, "Prop_Bridge", litShader);
 
-            // Build WIDENED Elevated Mini-Bridge using its ORIGINAL Hunyuan 3D Prop_Bridge PBR texture!
+            // Build Elevated Mini-Bridge using its ORIGINAL Hunyuan 3D Prop_Bridge PBR texture (natural proportions!)
             var bridgeWrapper = new GameObject("Template_GroundedBridge");
             bridgeWrapper.transform.SetParent(templatesRoot.transform, false);
-            var bridgeMesh = SpawnTemplate("Assets/Art/Models/Prop_Bridge.fbx", bridgeWrapper.transform, new Vector3(1.28f, 1.0f, 1.05f), Vector3.zero, "Prop_Bridge", litShader);
+            var bridgeMesh = SpawnTemplate("Assets/Art/Models/Prop_Bridge.fbx", bridgeWrapper.transform, new Vector3(0.85f, 0.95f, 1.0f), Vector3.zero, "Prop_Bridge", litShader);
             if (bridgeMesh != null) bridgeMesh.SetActive(true);
             var ramp = GameObject.CreatePrimitive(PrimitiveType.Cube);
             ramp.name = "BridgeEntryRamp";
@@ -249,7 +249,7 @@ namespace DinoDash.Editor
             ramp.transform.SetParent(bridgeWrapper.transform, false);
             ramp.transform.localPosition = new Vector3(0f, 0.72f, -4.15f);
             ramp.transform.localRotation = Quaternion.Euler(-24f, 0f, 0f);
-            ramp.transform.localScale = new Vector3(3.15f, 0.22f, 3.65f);
+            ramp.transform.localScale = new Vector3(1.75f, 0.22f, 3.65f);
             ramp.GetComponent<Renderer>().sharedMaterial = miniBridgeMat;
             bridgeWrapper.SetActive(false);
             worldMgr.PrefabBridgeWithRamp = bridgeWrapper;

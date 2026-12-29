@@ -11,8 +11,8 @@ namespace DinoDash
     /// </summary>
     public class DinoPlayerController : MonoBehaviour
     {
-        public const float LaneWidth = 2.90f;
-        public const float BridgeHalfWidth = 4.75f;
+        public const float LaneWidth = 1.65f;
+        public const float BridgeHalfWidth = 2.65f;
         public const float LavaDeathY = -2.65f;
 
         [Header("Real 3D Character Models (0=Rexy, 1=Velo, 2=Trike, 3=Ankylo, 4=Ptera)")]
