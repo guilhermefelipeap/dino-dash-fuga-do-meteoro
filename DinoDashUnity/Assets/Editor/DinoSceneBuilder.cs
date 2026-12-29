@@ -94,34 +94,25 @@ namespace DinoDash.Editor
             var texCanyon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/tex_canyon.png");
             var texVolcanic = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/tex_volcanic.png");
             var texFossil = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/tex_fossil.png");
-            var texBridgeDeck = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/tex_bridge_deck.png");
+            var texBridgeOrig = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/Prop_Bridge_tex_0.png");
+            var texBridgeOrigNrm = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/Prop_Bridge_tex_2.png");
             var texLavaSea = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/tex_lava_sea.png");
             worldMgr.BiomeGroundTextures = new[] { texJungle, texCanyon, texVolcanic, texFossil };
 
-            // Mark bridge deck normal map as NormalMap
-            string bridgeNrmPath = "Assets/Art/Textures/tex_bridge_deck_nrm.png";
-            var bNrmImp = AssetImporter.GetAtPath(bridgeNrmPath) as TextureImporter;
-            if (bNrmImp != null && bNrmImp.textureType != TextureImporterType.NormalMap)
-            {
-                bNrmImp.textureType = TextureImporterType.NormalMap;
-                bNrmImp.SaveAndReimport();
-            }
-            var texBridgeNrm = AssetDatabase.LoadAssetAtPath<Texture2D>(bridgeNrmPath);
-
             var litShader = Shader.Find("Universal Render Pipeline/Lit");
-            // Brand-new hand-painted Jurassic Wooden Plank & Rope Bridge Deck material!
-            var trackMat = EnsureMaterial("Assets/Art/Materials/Mat_TrackGround.mat", litShader, Color.white, texBridgeDeck != null ? texBridgeDeck : texJungle, new Vector2(1f, 18f));
-            trackMat.SetFloat("_Smoothness", 0.22f);
-            if (texBridgeNrm != null) { trackMat.EnableKeyword("_NORMALMAP"); trackMat.SetTexture("_BumpMap", texBridgeNrm); trackMat.SetFloat("_BumpScale", 0.9f); }
+            // Original Hunyuan 3D Bridge texture (Prop_Bridge_tex_0.png) on the wide main bridge!
+            var trackMat = EnsureMaterial("Assets/Art/Materials/Mat_TrackGround.mat", litShader, Color.white, texBridgeOrig != null ? texBridgeOrig : texJungle, new Vector2(1.5f, 16f));
+            trackMat.SetFloat("_Smoothness", 0.24f);
+            if (texBridgeOrigNrm != null) { trackMat.EnableKeyword("_NORMALMAP"); trackMat.SetTexture("_BumpMap", texBridgeOrigNrm); trackMat.SetFloat("_BumpScale", 0.8f); }
             EditorUtility.SetDirty(trackMat);
 
-            // Matching Mini-Bridge material (tiling 1x2 for widened mini-bridges & ramps)
-            var miniBridgeMat = EnsureMaterial("Assets/Art/Materials/Mat_MiniBridgeDeck.mat", litShader, Color.white, texBridgeDeck != null ? texBridgeDeck : texJungle, new Vector2(1f, 2.2f));
-            miniBridgeMat.SetFloat("_Smoothness", 0.22f);
-            if (texBridgeNrm != null) { miniBridgeMat.EnableKeyword("_NORMALMAP"); miniBridgeMat.SetTexture("_BumpMap", texBridgeNrm); miniBridgeMat.SetFloat("_BumpScale", 0.9f); }
+            // Matching Mini-Bridge ramp material using the original Prop_Bridge texture
+            var miniBridgeMat = EnsureMaterial("Assets/Art/Materials/Mat_MiniBridgeDeck.mat", litShader, Color.white, texBridgeOrig != null ? texBridgeOrig : texJungle, new Vector2(1f, 1.5f));
+            miniBridgeMat.SetFloat("_Smoothness", 0.24f);
+            if (texBridgeOrigNrm != null) { miniBridgeMat.EnableKeyword("_NORMALMAP"); miniBridgeMat.SetTexture("_BumpMap", texBridgeOrigNrm); miniBridgeMat.SetFloat("_BumpScale", 0.8f); }
             EditorUtility.SetDirty(miniBridgeMat);
 
-            var curbMat = EnsureMaterial("Assets/Art/Materials/Mat_TrackCurb.mat", litShader, DinoPalette.Hex("#5B3418"), texBridgeDeck != null ? texBridgeDeck : texCanyon, new Vector2(0.3f, 24f));
+            var curbMat = EnsureMaterial("Assets/Art/Materials/Mat_TrackCurb.mat", litShader, DinoPalette.Hex("#6B4226"), texBridgeOrig != null ? texBridgeOrig : texCanyon, new Vector2(0.4f, 20f));
             var railMat = EnsureMaterial("Assets/Art/Materials/Mat_LaneRail.mat", litShader, DinoPalette.Hex("#2F1B0E"), null, Vector2.one);
 
             // Permanent Glowing Molten Lava Sea below the bridge!
@@ -134,40 +125,9 @@ namespace DinoDash.Editor
 
             var mountainMat = EnsureMaterial("Assets/Art/Materials/Mat_FarMountains.mat", litShader, DinoPalette.Biomes[0].MountainTint, null, Vector2.one);
 
-            // Main WIDE Elevated Jurassic Bridge running forward along +Z (width 9.8m so 3 lanes at -2.9, 0, +2.9 fit comfortably!)
-            var trackGo = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            trackGo.name = "Track_3Lane_Deck";
-            Object.DestroyImmediate(trackGo.GetComponent<Collider>());
-            trackGo.transform.SetParent(worldRoot.transform, false);
-            trackGo.transform.position = new Vector3(0f, -0.32f, 56f);
-            trackGo.transform.localScale = new Vector3(9.8f, 0.64f, 155f);
-            var trackRend = trackGo.GetComponent<Renderer>();
-            trackRend.sharedMaterial = trackMat;
-            worldMgr.TrackRenderer = trackRend;
-
-            // Subtle dark plank lane dividers separating Left / Center / Right lanes on the wide bridge!
-            foreach (float rx in new[] { -1.45f, 1.45f })
-            {
-                var rail = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                rail.name = rx < 0 ? "LaneDivider_L" : "LaneDivider_R";
-                Object.DestroyImmediate(rail.GetComponent<Collider>());
-                rail.transform.SetParent(worldRoot.transform, false);
-                rail.transform.position = new Vector3(rx, 0.012f, 56f);
-                rail.transform.localScale = new Vector3(0.10f, 0.024f, 155f);
-                rail.GetComponent<Renderer>().sharedMaterial = railMat;
-            }
-
-            // Sleek low wooden bridge side beams (low enough so the glowing lava drop-off is clearly visible on both sides!)
-            foreach (float cx in new[] { -4.98f, 4.98f })
-            {
-                var curb = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                curb.name = cx < 0 ? "TrackCurb_L" : "TrackCurb_R";
-                Object.DestroyImmediate(curb.GetComponent<Collider>());
-                curb.transform.SetParent(worldRoot.transform, false);
-                curb.transform.position = new Vector3(cx, -0.10f, 56f);
-                curb.transform.localScale = new Vector3(0.28f, 0.36f, 155f);
-                curb.GetComponent<Renderer>().sharedMaterial = curbMat;
-            }
+            // Main WIDE Elevated Jurassic Bridge built from tiled, widened 3D Hunyuan Prop_Bridge.fbx segments (see PrefabMainBridgeSegment below)!
+            // Keep a subtle hidden reference renderer off so TrackRenderer is optional
+            worldMgr.TrackRenderer = null;
 
             // Bridge support pillars plunging down into the glowing lava sea!
             for (int pz = 0; pz < 10; pz++)
@@ -275,16 +235,14 @@ namespace DinoDash.Editor
                 foreach (var r in worldMgr.PrefabPalmTree.GetComponentsInChildren<Renderer>(true))
                     if (r.gameObject.name.Contains("Frond")) r.sharedMaterial = matPalmLeaf;
 
-            // Build WIDENED, Newly-Textured Elevated Mini-Bridge + Smooth Wooden Plank Ramp!
+            // Widened 3D Hunyuan Prop_Bridge.fbx segment for the main 3-lane bridge deck (real sculpted planks + original PBR texture + posts/ropes along Left & Right edges!)
+            worldMgr.PrefabMainBridgeSegment = SpawnTemplate("Assets/Art/Models/Prop_Bridge.fbx", templatesRoot.transform, new Vector3(3.65f, 0.82f, 1.06f), Vector3.zero, "Prop_Bridge", litShader);
+
+            // Build WIDENED Elevated Mini-Bridge using its ORIGINAL Hunyuan 3D Prop_Bridge PBR texture!
             var bridgeWrapper = new GameObject("Template_GroundedBridge");
             bridgeWrapper.transform.SetParent(templatesRoot.transform, false);
-            var bridgeMesh = SpawnTemplate("Assets/Art/Models/Prop_Bridge.fbx", bridgeWrapper.transform, new Vector3(1.36f, 1.0f, 1.05f), new Vector3(0f, 90f, 0f), null, litShader);
-            if (bridgeMesh != null)
-            {
-                bridgeMesh.SetActive(true);
-                foreach (var r in bridgeMesh.GetComponentsInChildren<Renderer>(true))
-                    r.sharedMaterial = miniBridgeMat;
-            }
+            var bridgeMesh = SpawnTemplate("Assets/Art/Models/Prop_Bridge.fbx", bridgeWrapper.transform, new Vector3(1.28f, 1.0f, 1.05f), Vector3.zero, "Prop_Bridge", litShader);
+            if (bridgeMesh != null) bridgeMesh.SetActive(true);
             var ramp = GameObject.CreatePrimitive(PrimitiveType.Cube);
             ramp.name = "BridgeEntryRamp";
             Object.DestroyImmediate(ramp.GetComponent<Collider>());

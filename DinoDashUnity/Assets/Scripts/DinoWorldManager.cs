@@ -81,6 +81,7 @@ namespace DinoDash
         public GameObject PrefabBoulder;
         public GameObject PrefabRockPillar;
         public GameObject PrefabBridgeWithRamp;
+        public GameObject PrefabMainBridgeSegment;
         public GameObject PrefabPterodactyl;
         public GameObject PrefabMeteor;
         public GameObject PrefabLavaGeyser;
@@ -107,6 +108,7 @@ namespace DinoDash
         private readonly List<ActiveBridge> _bridges = new List<ActiveBridge>();
         private readonly List<ActiveCollectible> _collectibles = new List<ActiveCollectible>();
         private readonly List<Transform> _sideScenery = new List<Transform>();
+        private readonly List<Transform> _bridgeDeckSegments = new List<Transform>();
 
         // Object Pools (zero Instantiate/Destroy spikes during active runs!)
         private readonly Dictionary<ObstacleKind, Queue<GameObject>> _obsPools = new Dictionary<ObstacleKind, Queue<GameObject>>();
@@ -319,6 +321,18 @@ namespace DinoDash
 
         private void SpawnSideScenery()
         {
+            // Build continuous tiled 3D Main Bridge from widened original Hunyuan Prop_Bridge.fbx segments (interlocked seamlessly!)
+            if (PrefabMainBridgeSegment != null)
+            {
+                for (int i = 0; i < 28; i++)
+                {
+                    float z = -10f + i * 4.65f;
+                    var seg = Instantiate(PrefabMainBridgeSegment, new Vector3(0f, -0.32f, z), PrefabMainBridgeSegment.transform.rotation, transform);
+                    seg.SetActive(true);
+                    _bridgeDeckSegments.Add(seg.transform);
+                }
+            }
+
             // Giant prehistoric ribcage bones rising straight out of the molten lava sea surrounding BOTH sides of the wide bridge!
             for (int i = 0; i < 24; i++)
             {
@@ -450,6 +464,17 @@ namespace DinoDash
                 TrackRenderer.sharedMaterial.SetTextureOffset("_BaseMap", new Vector2(0f, _trackUvOffset));
             if (ValleyFloorRenderer != null && ValleyFloorRenderer.sharedMaterial != null)
                 ValleyFloorRenderer.sharedMaterial.SetTextureOffset("_BaseMap", new Vector2(Mathf.Sin(Time.time * 0.12f) * 0.15f, _trackUvOffset * 0.42f));
+
+            // Scroll tiled 3D Hunyuan Main Bridge Deck segments seamlessly along -Z!
+            for (int i = 0; i < _bridgeDeckSegments.Count; i++)
+            {
+                var seg = _bridgeDeckSegments[i];
+                if (seg == null) continue;
+                Vector3 p = seg.position;
+                p.z -= scrollSpeed * dt;
+                if (p.z < -16f) p.z += _bridgeDeckSegments.Count * 4.65f;
+                seg.position = p;
+            }
 
             // Scroll side scenery along -Z toward camera
             for (int i = 0; i < _sideScenery.Count; i++)
