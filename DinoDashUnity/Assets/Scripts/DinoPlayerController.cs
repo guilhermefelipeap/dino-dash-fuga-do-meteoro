@@ -11,8 +11,8 @@ namespace DinoDash
     /// </summary>
     public class DinoPlayerController : MonoBehaviour
     {
-        public const float LaneWidth = 1.65f;
-        public const float BridgeHalfWidth = 2.65f;
+        public const float LaneWidth = 1.32f;
+        public const float BridgeHalfWidth = 2.12f;
         public const float LavaDeathY = -2.65f;
 
         [Header("Real 3D Character Models (0=Rexy, 1=Velo, 2=Trike, 3=Ankylo, 4=Ptera)")]
@@ -81,6 +81,7 @@ namespace DinoDash
         private float _lastTapTime = -10f;
 
         private readonly Dictionary<Renderer, Material[]> _originalMaterials = new Dictionary<Renderer, Material[]>();
+        private Animator _activeAnimator;
         private DinoGameManager _gm;
 
         public void Initialize(DinoGameManager gm)
@@ -116,6 +117,9 @@ namespace DinoDash
                 for (int i = 0; i < DinoModels.Length; i++)
                     if (DinoModels[i] != null)
                         DinoModels[i].SetActive(i == _selectedDinoIndex);
+                _activeAnimator = (_selectedDinoIndex < DinoModels.Length && DinoModels[_selectedDinoIndex] != null)
+                    ? DinoModels[_selectedDinoIndex].GetComponentInChildren<Animator>(true)
+                    : null;
             }
             ApplySkin((SkinId)_selectedSkinIndex);
         }
@@ -574,6 +578,12 @@ namespace DinoDash
         private void AnimateTitleShowcase(float dt)
         {
             if (VisualPivot == null) return;
+            if (_activeAnimator != null && _activeAnimator.runtimeAnimatorController != null)
+            {
+                _activeAnimator.SetBool("IsRunning", false);
+                _activeAnimator.SetBool("IsGrounded", true);
+                _activeAnimator.SetFloat("RunSpeed", 1f);
+            }
             _runCycle += dt * 2.6f;
             float breathe = 1f + Mathf.Sin(_runCycle) * 0.025f;
             VisualPivot.localPosition = new Vector3(0f, Mathf.Sin(_runCycle * 0.5f) * 0.03f, 0f);
@@ -588,15 +598,26 @@ namespace DinoDash
             float speedFactor = _gm.WorldSpeed / 16f;
             _runCycle += dt * 15f * speedFactor;
 
+            bool hasRig = _activeAnimator != null && _activeAnimator.runtimeAnimatorController != null;
+            if (hasRig)
+            {
+                _activeAnimator.SetBool("IsRunning", true);
+                _activeAnimator.SetBool("IsGrounded", IsGrounded);
+                _activeAnimator.SetFloat("RunSpeed", Mathf.Clamp(speedFactor * (IsSmashing ? 1.45f : 1.15f), 0.9f, 2.3f));
+            }
+
             Vector3 targetScale = IsSliding ? new Vector3(1.12f, 0.52f, 1.16f) : Vector3.one;
             _visualScale = Vector3.Lerp(_visualScale, targetScale, dt * 14f);
             VisualPivot.localScale = _visualScale;
 
-            float bobY = IsGrounded ? Mathf.Abs(Mathf.Sin(_runCycle)) * (IsSliding ? 0.04f : 0.16f) : 0f;
-            float pitchX = IsGliding ? -6f
-                : IsGrounded ? (IsSliding ? 18f : Mathf.Sin(_runCycle) * 4.5f + (IsSmashing ? 8f : 2f))
-                : Mathf.Clamp(-VerticalVelocity * 1.3f, -20f, 22f);
-            float strideRoll = IsGrounded ? Mathf.Cos(_runCycle) * 4.5f : 0f;
+            // Keep subtle stride polish alongside real skeletal Run/Jump animation on rigged models
+            float bobAmp = hasRig ? 0.05f : 0.16f;
+            float bobY = IsGrounded ? Mathf.Abs(Mathf.Sin(_runCycle)) * (IsSliding ? 0.03f : bobAmp) : 0f;
+            float pitchX = IsFallingInLava ? 42f
+                : IsGliding ? -6f
+                : IsGrounded ? (IsSliding ? 18f : (hasRig ? 0f : Mathf.Sin(_runCycle) * 4.5f) + (IsSmashing ? 6f : 0f))
+                : Mathf.Clamp(-VerticalVelocity * (hasRig ? 0.65f : 1.3f), -16f, 18f);
+            float strideRoll = (!hasRig && IsGrounded) ? Mathf.Cos(_runCycle) * 4.5f : 0f;
 
             VisualPivot.localPosition = new Vector3(0f, bobY, 0f);
             VisualPivot.localRotation = Quaternion.Euler(pitchX, 0f, _bankRoll + strideRoll);

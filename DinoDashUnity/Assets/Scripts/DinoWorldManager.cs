@@ -344,7 +344,7 @@ namespace DinoDash
                         : (i % 6 == 1 && PrefabRockPillar != null) ? PrefabRockPillar
                         : PrefabPalmTree;
                     if (src == null) continue;
-                    float x = isRib ? side * (7.6f + (i % 2) * 2.1f) : side * (9.0f + (i % 3) * 2.4f);
+                    float x = isRib ? side * (6.7f + (i % 2) * 2.0f) : side * (8.2f + (i % 3) * 2.4f);
                     float y = isRib ? -3.35f : -3.45f;
                     float yaw = isRib ? (side > 0 ? 12f : 168f) + (i % 3) * 8f : side * 18f + (i * 23f);
                     var go = Instantiate(src, new Vector3(x, y, z), Quaternion.Euler(0f, yaw, 0f), transform);
@@ -812,7 +812,7 @@ namespace DinoDash
                 PlumePivot = plume,
                 WarningRing = ring,
                 Lane = lane,
-                Width = 1.25f,
+                Width = 1.05f,
                 Height = (kind == ObstacleKind.Log || kind == ObstacleKind.BoneBarrier) ? 0.95f : kind == ObstacleKind.Pterodactyl ? 0.85f : kind == ObstacleKind.Boulder ? 1.45f : 2.1f,
                 LengthZ = (kind == ObstacleKind.Log || kind == ObstacleKind.BoneBarrier) ? 1.15f : 1.55f,
                 BaseY = y,

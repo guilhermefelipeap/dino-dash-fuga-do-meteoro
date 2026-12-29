@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using System.Collections.Generic;
 using UnityEditor;
+using UnityEditor.Animations;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -133,7 +134,7 @@ namespace DinoDash.Editor
             for (int pz = 0; pz < 10; pz++)
             {
                 float zPos = -4f + pz * 14f;
-                foreach (float px in new[] { -2.45f, 2.45f })
+                foreach (float px in new[] { -1.95f, 1.95f })
                 {
                     var pillar = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                     pillar.name = $"BridgePillar_{pz}_{px}";
@@ -215,9 +216,9 @@ namespace DinoDash.Editor
             var templatesRoot = new GameObject("AssetTemplates");
             templatesRoot.transform.SetParent(worldRoot.transform, false);
 
-            worldMgr.PrefabLog = SpawnTemplate("Assets/Art/Models/Prop_Log.fbx", templatesRoot.transform, new Vector3(0.72f, 0.72f, 0.72f), Vector3.zero, "Prop_Log", litShader);
-            worldMgr.PrefabBoneObstacle = SpawnTemplate("Assets/Art/Models/Env_FossilRib.fbx", templatesRoot.transform, new Vector3(0.32f, 0.32f, 0.34f), new Vector3(0f, 90f, 0f), null, litShader);
-            worldMgr.PrefabBoulder = SpawnTemplate("Assets/Art/Models/Prop_Boulder.fbx", templatesRoot.transform, new Vector3(0.74f, 0.74f, 0.74f), Vector3.zero, "Prop_Boulder", litShader);
+            worldMgr.PrefabLog = SpawnTemplate("Assets/Art/Models/Prop_Log.fbx", templatesRoot.transform, new Vector3(0.60f, 0.65f, 0.65f), Vector3.zero, "Prop_Log", litShader);
+            worldMgr.PrefabBoneObstacle = SpawnTemplate("Assets/Art/Models/Env_FossilRib.fbx", templatesRoot.transform, new Vector3(0.26f, 0.28f, 0.30f), new Vector3(0f, 90f, 0f), null, litShader);
+            worldMgr.PrefabBoulder = SpawnTemplate("Assets/Art/Models/Prop_Boulder.fbx", templatesRoot.transform, new Vector3(0.62f, 0.66f, 0.66f), Vector3.zero, "Prop_Boulder", litShader);
             worldMgr.PrefabRockPillar = SpawnTemplate("Assets/Art/Models/Env_RockPillar.fbx", templatesRoot.transform, Vector3.one, Vector3.zero, null, litShader);
             worldMgr.PrefabPterodactyl = SpawnTemplate("Assets/Art/Models/Enemy_Pterodactyl.fbx", templatesRoot.transform, Vector3.one, Vector3.zero, "Enemy_Pterodactyl", litShader);
             worldMgr.PrefabMeteor = SpawnTemplate("Assets/Art/Models/Hazard_Meteor.fbx", templatesRoot.transform, Vector3.one * 1.15f, Vector3.zero, null, litShader);
@@ -235,8 +236,8 @@ namespace DinoDash.Editor
                 foreach (var r in worldMgr.PrefabPalmTree.GetComponentsInChildren<Renderer>(true))
                     if (r.gameObject.name.Contains("Frond")) r.sharedMaterial = matPalmLeaf;
 
-            // Natural-proportion 3D Hunyuan Prop_Bridge.fbx segment for the main 3-lane bridge deck (zero texture stretching!)
-            worldMgr.PrefabMainBridgeSegment = SpawnTemplate("Assets/Art/Models/Prop_Bridge.fbx", templatesRoot.transform, new Vector3(2.15f, 1.05f, 1.45f), Vector3.zero, "Prop_Bridge", litShader);
+            // Sleek natural-proportion 3D Hunyuan Prop_Bridge.fbx segment for the main 3-lane bridge deck (zero texture stretching!)
+            worldMgr.PrefabMainBridgeSegment = SpawnTemplate("Assets/Art/Models/Prop_Bridge.fbx", templatesRoot.transform, new Vector3(1.72f, 1.02f, 1.45f), Vector3.zero, "Prop_Bridge", litShader);
 
             // Build Elevated Mini-Bridge using its ORIGINAL Hunyuan 3D Prop_Bridge PBR texture (natural proportions!)
             var bridgeWrapper = new GameObject("Template_GroundedBridge");
@@ -261,7 +262,10 @@ namespace DinoDash.Editor
             visualPivot.SetParent(playerGo.transform, false);
             playerCtrl.VisualPivot = visualPivot;
 
+            ConfigureRexyImport("Assets/Art/Models/Rexy.fbx");
             var rexyModel = SpawnPlayerModel("Assets/Art/Models/Rexy.fbx", visualPivot, "Model_Rexy", Vector3.one, new Vector3(0f, 180f, 0f), "Rexy", litShader);
+            SetupRexyAnimator(rexyModel, "Assets/Art/Models/Rexy.fbx");
+            ApplyHunyuanPBR(rexyModel, "Rexy", litShader);
             var veloModel = SpawnPlayerModel("Assets/Art/Models/Velo.fbx", visualPivot, "Model_Velo", Vector3.one, new Vector3(0f, 180f, 0f), "Velo", litShader);
             var trikeModel = SpawnPlayerModel("Assets/Art/Models/Trike.fbx", visualPivot, "Model_Trike", Vector3.one, new Vector3(0f, 180f, 0f), "Trike", litShader);
             var ankyloModel = SpawnPlayerModel("Assets/Art/Models/Ankylo.fbx", visualPivot, "Model_Ankylo", Vector3.one, new Vector3(0f, 90f, 0f), null, litShader);
@@ -456,6 +460,97 @@ namespace DinoDash.Editor
                 list[i] = so;
             }
             return list;
+        }
+
+        private static void ConfigureRexyImport(string fbxPath)
+        {
+            var imp = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
+            if (imp == null) return;
+            bool changed = false;
+            if (imp.animationType != ModelImporterAnimationType.Generic) { imp.animationType = ModelImporterAnimationType.Generic; changed = true; }
+            if (!imp.importAnimation) { imp.importAnimation = true; changed = true; }
+            var defClips = imp.defaultClipAnimations;
+            if (defClips != null && defClips.Length > 0)
+            {
+                foreach (var c in defClips)
+                    c.loopTime = !c.name.ToLowerInvariant().Contains("jump");
+                imp.clipAnimations = defClips;
+                changed = true;
+            }
+            if (changed) imp.SaveAndReimport();
+        }
+
+        private static void SetupRexyAnimator(GameObject rexyGo, string fbxPath)
+        {
+            if (rexyGo == null) return;
+
+            // Load embedded AnimationClips (Idle, Run, Jump) from Rexy.fbx
+            AnimationClip clipIdle = null, clipRun = null, clipJump = null;
+            foreach (var obj in AssetDatabase.LoadAllAssetsAtPath(fbxPath))
+            {
+                if (obj is AnimationClip clip && !clip.name.StartsWith("__preview__"))
+                {
+                    string n = clip.name.ToLowerInvariant();
+                    if (n.Contains("run")) clipRun = clip;
+                    else if (n.Contains("jump")) clipJump = clip;
+                    else if (n.Contains("idle")) clipIdle = clip;
+                }
+            }
+            if (clipRun == null) return;
+
+            if (!AssetDatabase.IsValidFolder("Assets/Art/Animations"))
+                AssetDatabase.CreateFolder("Assets/Art", "Animations");
+
+            string ctrlPath = "Assets/Art/Animations/Rexy_Animator.controller";
+            if (AssetDatabase.LoadAssetAtPath<AnimatorController>(ctrlPath) != null)
+                AssetDatabase.DeleteAsset(ctrlPath);
+
+            var ctrl = AnimatorController.CreateAnimatorControllerAtPath(ctrlPath);
+            ctrl.AddParameter("IsRunning", AnimatorControllerParameterType.Bool);
+            ctrl.AddParameter("IsGrounded", AnimatorControllerParameterType.Bool);
+            ctrl.AddParameter("RunSpeed", AnimatorControllerParameterType.Float);
+
+            var sm = ctrl.layers[0].stateMachine;
+            var stIdle = sm.AddState("Idle");
+            stIdle.motion = clipIdle != null ? clipIdle : clipRun;
+            sm.defaultState = stIdle;
+
+            var stRun = sm.AddState("Run");
+            stRun.motion = clipRun;
+            stRun.speedParameterActive = true;
+            stRun.speedParameter = "RunSpeed";
+
+            var stJump = sm.AddState("Jump");
+            stJump.motion = clipJump != null ? clipJump : clipRun;
+
+            // Idle <-> Run
+            var tIdleToRun = stIdle.AddTransition(stRun);
+            tIdleToRun.hasExitTime = false; tIdleToRun.duration = 0.12f;
+            tIdleToRun.AddCondition(AnimatorConditionMode.If, 0f, "IsRunning");
+
+            var tRunToIdle = stRun.AddTransition(stIdle);
+            tRunToIdle.hasExitTime = false; tRunToIdle.duration = 0.18f;
+            tRunToIdle.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsRunning");
+
+            // Run <-> Jump
+            var tRunToJump = stRun.AddTransition(stJump);
+            tRunToJump.hasExitTime = false; tRunToJump.duration = 0.08f;
+            tRunToJump.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsGrounded");
+
+            var tJumpToRun = stJump.AddTransition(stRun);
+            tJumpToRun.hasExitTime = false; tJumpToRun.duration = 0.10f;
+            tJumpToRun.AddCondition(AnimatorConditionMode.If, 0f, "IsGrounded");
+            tJumpToRun.AddCondition(AnimatorConditionMode.If, 0f, "IsRunning");
+
+            var tJumpToIdle = stJump.AddTransition(stIdle);
+            tJumpToIdle.hasExitTime = false; tJumpToIdle.duration = 0.15f;
+            tJumpToIdle.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsRunning");
+
+            EditorUtility.SetDirty(ctrl);
+            var anim = rexyGo.GetComponentInChildren<Animator>(true);
+            if (anim == null) anim = rexyGo.AddComponent<Animator>();
+            anim.runtimeAnimatorController = ctrl;
+            anim.applyRootMotion = false;
         }
 
         private static GameObject SpawnTemplate(string fbxPath, Transform parent, Vector3 scale, Vector3 euler, string hyTexKey, Shader litShader)
