@@ -2,10 +2,10 @@
 
 ## 1. Visão Geral (High Concept)
 
-**Dino Dash: Fuga do Meteoro** é um *endless runner* **2.5D cinematográfico**, projetado **mobile-first** para partidas intensas de 1 a 3 minutos. Um meteoro colossal rasga o céu pré-histórico enquanto uma onda de choque vulcânica avança pela esquerda. O jogador controla diferentes dinossauros em uma corrida lateral de alta precisão, explorando rotas elevadas, atravessando biomas 3D em colapso e usando Investidas (Dash) e Quedas Rápidas (Fast-Fall) para sobreviver.
+**Dino Dash: Fuga do Meteoro** é um *endless runner* **3D em 3 pistas estilo *Subway Surfers***, projetado **mobile-first** para partidas intensas de 1 a 3 minutos. Um meteoro colossal rasga o céu pré-histórico à frente enquanto o **Apex Alpha** e a onda de choque vulcânica perseguem logo atrás do jogador. Com a câmera posicionada atrás do dinossauro olhando para frente, o jogador alterna entre **3 pistas (esquerda, centro, direita)**, salta sobre troncos, sobe em rampas de pontes elevadas, desliza sob pterodáctilos e ativa Investidas (Dash) para sobreviver através de 4 biomas pré-históricos.
 
-- **Gênero:** Endless Runner / Action Platformer 2.5D
-- **Visual e Câmera:** **2.5D lateral cinematográfico** — jogabilidade precisa em plano 2D com modelos, cenários, iluminação e profundidade 3D reais.
+- **Gênero:** Endless Runner 3D em 3 Pistas (estilo *Subway Surfers*)
+- **Visual e Câmera:** **Câmera 3D traseira olhando para frente (+Z)** — modelos 3D esculpidos (Hunyuan 3D + PBR estilizado), 3 pistas nítidas e cenários jurássicos em perspectiva profunda.
 - **Plataforma-alvo:** Mobile (Android / iOS) — jogável com uma mão (gestos) ou dois polegares (botões opcionais).
 - **Público-alvo:** Jogadores casuais e mid-core (8+ anos) que buscam reflexos ágeis, espetáculo visual e coleção/evolução de dinossauros.
 - **Sessão média:** 60–180 segundos com reinício instantâneo (zero telas de loading entre tentativas).
@@ -89,13 +89,14 @@ As pranchas visuais de referência para modelagem 3D e pintura de texturas PBR (
 
 ---
 
-## 5. Controles Mobile-First
+## 5. Controles Mobile-First (Estilo Subway Surfers — 3 Pistas)
 
-| Gesto / Botão | Ação | Detalhe de Game Feel |
+| Gesto / Teclado | Ação | Detalhe de Game Feel |
 |---|---|---|
-| **Toque / Swipe ↑** | Pular / Pulo Duplo | *Coyote time* (90ms) e *jump buffer* (110ms). Altura sensível à duração do toque. |
-| **Swipe ↓ / Segurar** | Deslizar / Queda Rápida | No chão, desliza por baixo de pterodáctilos e galhos. No ar, executa **Fast-Fall**, esmagando troncos frágeis e rachaduras ao aterrissar. |
-| **Swipe → / Botão Fúria** | Investida (Dash) | Ao encher a barra de Fúria, dispara em alta velocidade com invencibilidade curta, destruindo obstáculos e empurrando a Onda de Choque para trás. |
+| **Swipe ← / →** (`A`/`D` ou `←`/`→`) | Trocar de Pista (Esquerda / Centro / Direita) | Transição rápida com inclinação lateral (*banking*) e buffer de troca no ar. |
+| **Swipe ↑** (`Espaço`, `W`, `↑`) | Pular / Pulo Duplo | *Coyote time* (90ms) e *jump buffer* (110ms) para saltar troncos e alcançar pontes elevadas. |
+| **Swipe ↓** (`S`, `↓`) | Rolar / Deslizar / Queda Rápida | No chão, passa sob pterodáctilos em rasante. No ar, executa **Fast-Fall**, esmagando rochas frágeis ou disparando a onda sísmica do Ankylo. |
+| **Toque Duplo / Botão Fúria** (`Shift`) | Investida (Dash) | Ao encher a barra de Fúria, dispara invencível destruindo obstáculos à frente e afastando o perseguidor atrás de você. |
 
 ---
 

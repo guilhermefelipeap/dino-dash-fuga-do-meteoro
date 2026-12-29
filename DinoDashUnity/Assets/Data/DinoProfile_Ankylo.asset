@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dddcb19901af072459fb4f095f58c4b5, type: 3}
+  m_Name: DinoProfile_Ankylo
+  m_EditorClassIdentifier: Assembly-CSharp::DinoDash.DinoProfileSO
+  Id: 3
+  DisplayName: Ankylo
+  RoleLabel: DEMOLIDOR
+  PassiveDescription: "Onda s\xEDsmica no Slam"
+  ThemeColor: {r: 0.7607843, g: 0.6901961, b: 0.35686275, a: 1}
+  UnlockAmberCost: 1800
+  UnlockDnaCost: 15
+  SpeedMultiplier: 0.95
+  JumpMultiplier: 0.98
+  FuryGainMultiplier: 1.1
+  DashDuration: 1.3
+  SmashBonus: 120
+  StartsWithShield: 0
+  RegenShieldOnBiome: 0
+  HasSeismicSlam: 1
+  CanGlide: 0

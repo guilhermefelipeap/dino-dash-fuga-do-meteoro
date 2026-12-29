@@ -5,12 +5,12 @@ namespace DinoDash
 {
     public enum ObstacleKind
     {
-        Log,
-        Boulder,
-        RockPillar,
-        Pterodactyl,
-        Meteor,
-        LavaGeyser
+        Log,         // Low horizontal thorn log across 1 lane -> JUMP OVER or switch lane
+        Boulder,     // Tall fragile boulder blocking 1 lane -> SMASH with Dash/Fast-Fall or switch lane
+        RockPillar,  // Tall canyon/volcanic rock blocking 1 lane -> switch lane or Dash
+        Pterodactyl, // Swooping overhead aerial enemy down 1 lane -> ROLL/SLIDE UNDER or switch lane
+        Meteor,      // Falling meteorite targeting 1 lane with pulsing ground ring
+        LavaGeyser   // Erupting lava column in 1 lane
     }
 
     public enum CollectibleKind
@@ -22,30 +22,40 @@ namespace DinoDash
         PowerFrenzy
     }
 
+    public enum PacingWave
+    {
+        Construction, // 0-250m: learning flow, clear amber lines
+        Escalation,   // 250-380m: multi-lane combos + bridges
+        Climax,       // ~380m+: Boss Chase (Apex Alpha / Quetzalcoatlus / Colosso)
+        Respite       // 5s post-boss golden amber shower!
+    }
+
     public class ActiveObstacle
     {
         public ObstacleKind Kind;
         public GameObject Root;
-        public Transform WingL;
-        public Transform WingR;
         public Transform PlumePivot;
         public GameObject WarningRing;
+        public int Lane;
         public float Width;
         public float Height;
+        public float LengthZ;
+        public float BaseY;
         public float ExtraSpeed;
-        public float WingPhase;
-        public float VelX;
-        public float VelY;
         public float WarnTimer;
         public bool CloseCallAwarded;
         public bool HitProcessed;
     }
 
-    public class ActivePlatform
+    public class ActiveBridge
     {
         public GameObject Root;
-        public float HalfWidth;
-        public float SurfaceY;
+        public int Lane;
+        public float DeckY;
+        public float RampStartZ; // Relative to Root.z: ramp climbs from -5.2 to -2.6, flat deck from -2.6 to +2.8
+        public float DeckEndZ;
+        public bool CrumbleTriggered;
+        public float CrumbleTimer;
     }
 
     public class ActiveCollectible
@@ -58,17 +68,17 @@ namespace DinoDash
     }
 
     /// <summary>
-    /// Full 2.5D World Director: 4 biomes, High/Low routes, 6 obstacle/enemy types (including Lava Geysers),
-    /// ALL 3 Biome Boss Chases (Apex Alpha, Quetzalcoatlus Aerial Boss, Colosso Volcanic Eruption),
-    /// Climatic Micro-Events (Storm Wind, Ash Rain, Seismic Tremor), and Ankylo Seismic Slam shockwave!
+    /// Subway Surfers 3-Lane 3D World Director (+Z forward, objects scroll toward -Z)
+    /// with Object Pooling, Pacing Waves, Deterministic Daily Seed, Grounded Bridges with Ramps,
+    /// Real Hunyuan 3D Props/Enemies/Bosses, 4 Biomes, and Climatic Events!
     /// </summary>
     public class DinoWorldManager : MonoBehaviour
     {
-        [Header("3D Prefab Templates (Wired by Scene Builder)")]
+        [Header("Real Hunyuan 3D Prefab Templates")]
         public GameObject PrefabLog;
         public GameObject PrefabBoulder;
         public GameObject PrefabRockPillar;
-        public GameObject PrefabBridge;
+        public GameObject PrefabBridgeWithRamp;
         public GameObject PrefabPterodactyl;
         public GameObject PrefabMeteor;
         public GameObject PrefabLavaGeyser;
@@ -79,55 +89,55 @@ namespace DinoDash
         public GameObject PrefabBossApex;
         public GameObject PrefabBossQuetz;
 
-        [Header("Terrain & Biome Materials")]
-        public Renderer[] GroundTrackSegments;
+        [Header("Track, Biome & Atmosphere")]
+        public Renderer TrackRenderer;
         public Renderer ValleyFloorRenderer;
         public Renderer[] FarMountainRenderers;
         public Texture2D[] BiomeGroundTextures;
         public Light KeyDirectionalLight;
         public Material SkyboxMat;
         public Renderer MeteorSkyRenderer;
-        public Transform ShockwaveWall;
-        public Light ShockwaveLight;
         public ParticleSystem ForegroundEmbers;
 
         private DinoGameManager _gm;
+        private System.Random _rng;
         private readonly List<ActiveObstacle> _obstacles = new List<ActiveObstacle>();
-        private readonly List<ActivePlatform> _platforms = new List<ActivePlatform>();
+        private readonly List<ActiveBridge> _bridges = new List<ActiveBridge>();
         private readonly List<ActiveCollectible> _collectibles = new List<ActiveCollectible>();
-        private readonly List<Transform> _midgroundScenery = new List<Transform>();
-        private readonly List<Transform> _backgroundScenery = new List<Transform>();
+        private readonly List<Transform> _sideScenery = new List<Transform>();
 
-        // Boss Chase state (cycles Jungle -> Canyon -> Volcanic)
-        private GameObject _activeApexBoss;
-        private GameObject _activeQuetzBoss;
-        private Transform _quetzWingL;
-        private Transform _quetzWingR;
-        private GameObject _quetzDiveRing;
+        // Object Pools (zero Instantiate/Destroy spikes during active runs!)
+        private readonly Dictionary<ObstacleKind, Queue<GameObject>> _obsPools = new Dictionary<ObstacleKind, Queue<GameObject>>();
+        private readonly Dictionary<CollectibleKind, Queue<GameObject>> _colPools = new Dictionary<CollectibleKind, Queue<GameObject>>();
+        private readonly Queue<GameObject> _bridgePool = new Queue<GameObject>();
+        private readonly Queue<GameObject> _ringPool = new Queue<GameObject>();
+
+        // Pursuing Boss behind the player (Subway Surfers guard!) & Aerial Quetzalcoatlus
+        private GameObject _apexPursuer;
+        private GameObject _quetzBoss;
+        private GameObject _quetzWarningStrip;
 
         public BossKind ActiveBoss { get; private set; } = BossKind.None;
+        public PacingWave CurrentWave { get; private set; } = PacingWave.Construction;
         public bool IsBossChaseActive => ActiveBoss != BossKind.None;
         public int CurrentBiomeIndex => _currBiomeIdx;
         public ClimateEvent ActiveClimate { get; private set; } = ClimateEvent.None;
 
         private float _bossTimer;
         private float _bossActionCooldown;
-        private float _bossX = -14f;
-        private float _quetzY = 6.2f;
-        private float _quetzDivePhase;
+        private float _respiteTimer;
         private int _nextBossMilestone = 380;
         private int _bossCycleIndex;
+        private int _quetzLane;
+        private float _quetzZ = 80f;
+        private bool _quetzDiving;
 
-        // Climate Micro-Event state
-        private float _climateCooldown = 22f;
+        private float _climateCooldown = 20f;
         private float _climateTimer;
         private float _tremorTick;
 
-        // Spawner timers
-        private float _obstacleTimer = 1.4f;
-        private float _collectibleTimer = 0.7f;
-        private float _platformTimer = 3.2f;
-        private float _powerupTimer = 9.5f;
+        private float _chunkTimer = 0.8f;
+        private float _powerupTimer = 11f;
 
         private int _prevBiomeIdx;
         private int _currBiomeIdx;
@@ -142,21 +152,21 @@ namespace DinoDash
         public void Initialize(DinoGameManager gm)
         {
             _gm = gm;
+            _rng = new System.Random();
             CreateRuntimeMaterials();
-            SpawnInitialScenery();
+            PrewarmPools();
+            SpawnSideScenery();
             ApplyBiomeVisuals(0, 0, 1f);
-            ResetWorld();
+            ResetWorld(false);
         }
 
         private void CreateRuntimeMaterials()
         {
             var litShader = Shader.Find("Universal Render Pipeline/Lit");
             var unlitShader = Shader.Find("Universal Render Pipeline/Unlit");
-
             _matPowerMagnet = MakeEmissiveMat(litShader, DinoPalette.MagnetViolet, 1.8f);
             _matPowerShield = MakeEmissiveMat(litShader, DinoPalette.ShieldCyan, 1.8f);
             _matPowerFrenzy = MakeEmissiveMat(litShader, DinoPalette.FrenzyFlame, 2.2f);
-
             _matWarnRing = new Material(unlitShader != null ? unlitShader : litShader);
             _matWarnRing.SetColor("_BaseColor", DinoPalette.FrenzyFlame);
         }
@@ -170,127 +180,255 @@ namespace DinoDash
             return m;
         }
 
-        private void SpawnInitialScenery()
+        private void PrewarmPools()
         {
-            for (int i = 0; i < 9; i++)
-            {
-                float x = -14f + i * 7.8f + Random.Range(-1.0f, 1.0f);
-                float z = Random.Range(6.4f, 11.4f);
-                GameObject src = (i % 3 == 0 && PrefabRockPillar != null) ? PrefabRockPillar : PrefabPalmTree;
-                if (src == null) continue;
-                var go = Instantiate(src, new Vector3(x, -0.25f, z), Quaternion.Euler(0f, Random.Range(-25f, 25f), 0f), transform);
-                go.transform.localScale = Vector3.one * Random.Range(0.85f, 1.25f);
-                go.SetActive(true);
-                _midgroundScenery.Add(go.transform);
-            }
-
-            for (int i = 0; i < 8; i++)
-            {
-                float x = -18f + i * 9.5f;
-                float z = Random.Range(15.5f, 24.0f);
-                GameObject src = (i % 4 == 0 && PrefabFossilRib != null) ? PrefabFossilRib
-                    : (i % 2 == 0 && PrefabRockPillar != null) ? PrefabRockPillar
-                    : PrefabPalmTree;
-                if (src == null) continue;
-                var go = Instantiate(src, new Vector3(x, -0.45f, z), Quaternion.Euler(0f, Random.Range(-20f, 20f), 0f), transform);
-                go.transform.localScale = Vector3.one * Random.Range(1.45f, 2.2f);
-                go.SetActive(true);
-                _backgroundScenery.Add(go.transform);
-            }
+            foreach (ObstacleKind k in System.Enum.GetValues(typeof(ObstacleKind)))
+                _obsPools[k] = new Queue<GameObject>();
+            foreach (CollectibleKind k in System.Enum.GetValues(typeof(CollectibleKind)))
+                _colPools[k] = new Queue<GameObject>();
 
             if (PrefabBossApex != null)
             {
-                _activeApexBoss = Instantiate(PrefabBossApex, new Vector3(-18f, 0f, 0.8f), PrefabBossApex.transform.rotation, transform);
-                _activeApexBoss.SetActive(false);
+                _apexPursuer = Instantiate(PrefabBossApex, new Vector3(0f, 0f, -12f), Quaternion.identity, transform);
+                _apexPursuer.SetActive(false);
             }
-
             if (PrefabBossQuetz != null)
             {
-                _activeQuetzBoss = Instantiate(PrefabBossQuetz, new Vector3(18f, 7f, 0.2f), PrefabBossQuetz.transform.rotation, transform);
-                _quetzWingL = _activeQuetzBoss.transform.Find("Wing_L");
-                _quetzWingR = _activeQuetzBoss.transform.Find("Wing_R");
-                _activeQuetzBoss.SetActive(false);
+                _quetzBoss = Instantiate(PrefabBossQuetz, new Vector3(0f, 7f, 80f), Quaternion.identity, transform);
+                _quetzBoss.SetActive(false);
             }
 
-            _quetzDiveRing = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            Destroy(_quetzDiveRing.GetComponent<Collider>());
-            _quetzDiveRing.transform.SetParent(transform, false);
-            _quetzDiveRing.transform.localScale = new Vector3(2.8f, 0.03f, 2.2f);
-            _quetzDiveRing.GetComponent<Renderer>().sharedMaterial = _matWarnRing;
-            _quetzDiveRing.SetActive(false);
+            _quetzWarningStrip = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Destroy(_quetzWarningStrip.GetComponent<Collider>());
+            _quetzWarningStrip.transform.SetParent(transform, false);
+            _quetzWarningStrip.transform.localScale = new Vector3(2.2f, 0.04f, 44f);
+            _quetzWarningStrip.GetComponent<Renderer>().sharedMaterial = _matWarnRing;
+            _quetzWarningStrip.SetActive(false);
         }
 
-        public void ResetWorld()
+        private GameObject RentObstacle(ObstacleKind kind)
         {
-            foreach (var o in _obstacles)
+            if (_obsPools[kind].Count > 0)
             {
-                if (o.Root != null) Destroy(o.Root);
-                if (o.WarningRing != null) Destroy(o.WarningRing);
+                var pooled = _obsPools[kind].Dequeue();
+                pooled.SetActive(true);
+                return pooled;
             }
+            GameObject src = kind switch
+            {
+                ObstacleKind.Log => PrefabLog,
+                ObstacleKind.Boulder => PrefabBoulder,
+                ObstacleKind.RockPillar => PrefabRockPillar,
+                ObstacleKind.Pterodactyl => PrefabPterodactyl,
+                ObstacleKind.Meteor => PrefabMeteor,
+                ObstacleKind.LavaGeyser => PrefabLavaGeyser,
+                _ => PrefabBoulder
+            };
+            if (src == null) return null;
+            var go = Instantiate(src, transform);
+            go.SetActive(true);
+            return go;
+        }
+
+        private void ReturnObstacle(ActiveObstacle o)
+        {
+            if (o.Root != null)
+            {
+                o.Root.SetActive(false);
+                _obsPools[o.Kind].Enqueue(o.Root);
+            }
+            if (o.WarningRing != null)
+            {
+                o.WarningRing.SetActive(false);
+                _ringPool.Enqueue(o.WarningRing);
+            }
+        }
+
+        private GameObject RentCollectible(CollectibleKind kind)
+        {
+            if (_colPools[kind].Count > 0)
+            {
+                var pooled = _colPools[kind].Dequeue();
+                pooled.SetActive(true);
+                return pooled;
+            }
+            if (kind == CollectibleKind.Amber && PrefabAmber != null)
+            {
+                var go = Instantiate(PrefabAmber, transform);
+                go.SetActive(true);
+                return go;
+            }
+            if (kind == CollectibleKind.RareEgg && PrefabEgg != null)
+            {
+                var go = Instantiate(PrefabEgg, transform);
+                go.SetActive(true);
+                return go;
+            }
+            var orb = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Destroy(orb.GetComponent<Collider>());
+            orb.transform.SetParent(transform, false);
+            orb.transform.rotation = Quaternion.Euler(45f, 45f, 45f);
+            orb.transform.localScale = Vector3.one * 0.65f;
+            orb.GetComponent<Renderer>().sharedMaterial = kind == CollectibleKind.PowerMagnet ? _matPowerMagnet
+                : kind == CollectibleKind.PowerShield ? _matPowerShield
+                : _matPowerFrenzy;
+            return orb;
+        }
+
+        private void ReturnCollectible(ActiveCollectible c)
+        {
+            if (c.Root != null)
+            {
+                c.Root.SetActive(false);
+                _colPools[c.Kind].Enqueue(c.Root);
+            }
+        }
+
+        private GameObject RentBridge()
+        {
+            if (_bridgePool.Count > 0)
+            {
+                var b = _bridgePool.Dequeue();
+                b.SetActive(true);
+                return b;
+            }
+            if (PrefabBridgeWithRamp == null) return null;
+            var go = Instantiate(PrefabBridgeWithRamp, transform);
+            go.SetActive(true);
+            return go;
+        }
+
+        private GameObject RentRing()
+        {
+            if (_ringPool.Count > 0)
+            {
+                var r = _ringPool.Dequeue();
+                r.SetActive(true);
+                return r;
+            }
+            var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Destroy(ring.GetComponent<Collider>());
+            ring.transform.SetParent(transform, false);
+            ring.transform.localScale = new Vector3(1.8f, 0.03f, 1.8f);
+            ring.GetComponent<Renderer>().sharedMaterial = _matWarnRing;
+            return ring;
+        }
+
+        private void SpawnSideScenery()
+        {
+            // Lush 3D jungle palms, canyon pillars & curved fossil arches flanking safely OUTSIDE the 3-lane track curbs (|X| >= 7.2)!
+            for (int i = 0; i < 24; i++)
+            {
+                float z = -10f + i * 5.8f;
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    GameObject src = (i % 6 == 0 && PrefabFossilRib != null) ? PrefabFossilRib
+                        : (i % 3 == 0 && PrefabRockPillar != null) ? PrefabRockPillar
+                        : PrefabPalmTree;
+                    if (src == null) continue;
+                    float baseOffset = (src == PrefabFossilRib) ? 10.6f : (src == PrefabRockPillar ? 8.4f : 7.4f);
+                    float x = side * (baseOffset + (i % 3) * 2.4f);
+                    var go = Instantiate(src, new Vector3(x, -0.15f, z), Quaternion.Euler(0f, side * 18f + (i * 23f), 0f), transform);
+                    float s = (src == PrefabFossilRib) ? 1.25f : (src == PrefabRockPillar ? 1.45f : 1.15f + (i % 2) * 0.30f);
+                    go.transform.localScale = Vector3.one * s;
+                    go.SetActive(true);
+                    _sideScenery.Add(go.transform);
+                }
+            }
+        }
+
+        private float NextFloat() => (float)_rng.NextDouble();
+        private int NextRange(int minInclusive, int maxExclusive) => _rng.Next(minInclusive, maxExclusive);
+
+        public void ResetWorld(bool useDailySeed)
+        {
+            _rng = useDailySeed ? new System.Random(DinoSaveSystem.TodaySeed) : new System.Random();
+
+            for (int i = 0; i < _obstacles.Count; i++) ReturnObstacle(_obstacles[i]);
             _obstacles.Clear();
 
-            foreach (var p in _platforms)
-                if (p.Root != null) Destroy(p.Root);
-            _platforms.Clear();
+            for (int i = 0; i < _bridges.Count; i++)
+            {
+                if (_bridges[i].Root != null) { _bridges[i].Root.SetActive(false); _bridgePool.Enqueue(_bridges[i].Root); }
+            }
+            _bridges.Clear();
 
-            foreach (var c in _collectibles)
-                if (c.Root != null) Destroy(c.Root);
+            for (int i = 0; i < _collectibles.Count; i++) ReturnCollectible(_collectibles[i]);
             _collectibles.Clear();
 
             ActiveBoss = BossKind.None;
+            CurrentWave = PacingWave.Construction;
             _bossTimer = 0f;
-            _bossX = -16f;
+            _respiteTimer = 0f;
             _nextBossMilestone = 380;
             _bossCycleIndex = 0;
-            if (_activeApexBoss != null) _activeApexBoss.SetActive(false);
-            if (_activeQuetzBoss != null) _activeQuetzBoss.SetActive(false);
-            if (_quetzDiveRing != null) _quetzDiveRing.SetActive(false);
+            _quetzDiving = false;
+            if (_apexPursuer != null) _apexPursuer.SetActive(false);
+            if (_quetzBoss != null) _quetzBoss.SetActive(false);
+            if (_quetzWarningStrip != null) _quetzWarningStrip.SetActive(false);
 
             ActiveClimate = ClimateEvent.None;
-            _climateCooldown = 22f;
+            _climateCooldown = 20f;
             _climateTimer = 0f;
 
-            _obstacleTimer = 1.5f;
-            _collectibleTimer = 0.65f;
-            _platformTimer = 2.8f;
-            _powerupTimer = 9.0f;
+            _chunkTimer = 0.7f;
+            _powerupTimer = 10f;
 
             _prevBiomeIdx = 0;
             _currBiomeIdx = 0;
             _biomeBlend = 1f;
             ApplyBiomeVisuals(0, 0, 1f);
 
-            SpawnBridgeWithAmbers(15f);
+            // Seed scenic opening: welcoming Golden Amber trail down center lane + grounded Vine Bridge ahead on right lane!
+            SpawnAmberLine(0, 16f, 5, 0.75f);
+            SpawnGroundedBridge(1, 34f);
+            SpawnObstacleInLane(-1, ObstacleKind.Log, 26f);
         }
 
-        public float GetSupportPlatformHeight(float playerX, float playerY)
+        /// <summary>
+        /// Computes grounded bridge ramp & deck height when player runs up a Vine Bridge in that lane.
+        /// Also triggers Seismic Tremor crumble (0.6s) per CONCEPT.md Section 6!
+        /// </summary>
+        public float GetSupportSurfaceHeight(float playerX, float playerZ, float playerY)
         {
-            for (int i = 0; i < _platforms.Count; i++)
+            for (int i = 0; i < _bridges.Count; i++)
             {
-                var p = _platforms[i];
-                if (p.Root == null) continue;
-                float px = p.Root.transform.position.x;
-                if (Mathf.Abs(playerX - px) <= p.HalfWidth + 0.35f)
-                    return p.SurfaceY;
+                var b = _bridges[i];
+                if (b.Root == null || !b.Root.activeSelf) continue;
+                float laneX = b.Lane * DinoPlayerController.LaneWidth;
+                if (Mathf.Abs(playerX - laneX) > 1.35f) continue;
+
+                float relZ = playerZ - b.Root.transform.position.z;
+                if (relZ >= b.RampStartZ && relZ <= b.DeckEndZ)
+                {
+                    if (ActiveClimate == ClimateEvent.SeismicTremor && !b.CrumbleTriggered)
+                    {
+                        b.CrumbleTriggered = true;
+                        b.CrumbleTimer = 0.6f; // CONCEPT.md: platforms crumble 0.6s after touch in Seismic Tremor!
+                    }
+                    // Smooth entry ramp from RampStartZ (-5.2) up to FlatDeckStart (-2.5)
+                    if (relZ < -2.5f)
+                    {
+                        float t = Mathf.InverseLerp(b.RampStartZ, -2.5f, relZ);
+                        return Mathf.Lerp(0f, b.DeckY, t);
+                    }
+                    return b.DeckY;
+                }
             }
             return 0f;
         }
 
-        /// <summary>
-        /// Ankylo Passive (Impacto de Clava): shatters all obstacles within radius on Fast-Fall landing!
-        /// </summary>
-        public int TriggerSeismicSlamShockwave(float centerX, float radius)
+        public int TriggerSeismicSlamShockwave(float centerZ, float radiusZ)
         {
             int count = 0;
             for (int i = _obstacles.Count - 1; i >= 0; i--)
             {
                 var o = _obstacles[i];
                 if (o.Root == null) continue;
-                if (Mathf.Abs(o.Root.transform.position.x - centerX) <= radius)
+                if (Mathf.Abs(o.Root.transform.position.z - centerZ) <= radiusZ)
                 {
                     _gm.OnObstacleSmashed(o.Root.transform.position, true);
-                    Destroy(o.Root);
-                    if (o.WarningRing != null) Destroy(o.WarningRing);
+                    ReturnObstacle(o);
                     _obstacles.RemoveAt(i);
                     count++;
                 }
@@ -300,34 +438,26 @@ namespace DinoDash
 
         public void TickWorld(float dt, float speed, bool isPlaying)
         {
-            float scrollSpeed = isPlaying ? speed : 2.2f;
-            _trackUvOffset += scrollSpeed * dt * 0.14f;
+            float scrollSpeed = isPlaying ? speed : 3.5f;
+            _trackUvOffset += scrollSpeed * dt * 0.08f;
 
-            if (GroundTrackSegments != null)
+            if (TrackRenderer != null && TrackRenderer.sharedMaterial != null)
+                TrackRenderer.sharedMaterial.SetTextureOffset("_BaseMap", new Vector2(0f, _trackUvOffset));
+
+            // Scroll side scenery along -Z toward camera
+            for (int i = 0; i < _sideScenery.Count; i++)
             {
-                for (int i = 0; i < GroundTrackSegments.Length; i++)
-                {
-                    if (GroundTrackSegments[i] != null && GroundTrackSegments[i].sharedMaterial != null)
-                        GroundTrackSegments[i].sharedMaterial.SetTextureOffset("_BaseMap", new Vector2(_trackUvOffset, 0f));
-                }
-            }
-
-            ScrollSceneryList(_midgroundScenery, scrollSpeed * 0.52f * dt, -22f, 48f);
-            ScrollSceneryList(_backgroundScenery, scrollSpeed * 0.24f * dt, -26f, 54f);
-
-            if (ShockwaveWall != null)
-            {
-                float targetX = isPlaying ? Mathf.Lerp(-8.8f, -2.4f, _gm.ShockwaveTension) : -10.5f;
-                Vector3 pos = ShockwaveWall.position;
-                pos.x = Mathf.Lerp(pos.x, targetX, dt * 4f);
-                ShockwaveWall.position = pos;
-                if (ShockwaveLight != null)
-                    ShockwaveLight.intensity = Mathf.Lerp(2.5f, 8.5f, _gm.ShockwaveTension) + Mathf.Sin(Time.time * 12f) * 0.6f;
+                var t = _sideScenery[i];
+                if (t == null) continue;
+                Vector3 p = t.position;
+                p.z -= scrollSpeed * dt;
+                if (p.z < -16f) p.z += 139.2f;
+                t.position = p;
             }
 
             if (!isPlaying) return;
 
-            // Biome progression every 400m
+            // Biome transition every 400m
             int desiredBiome = Mathf.FloorToInt(_gm.Distance / 400f) % DinoPalette.Biomes.Length;
             if (desiredBiome != _currBiomeIdx)
             {
@@ -342,58 +472,183 @@ namespace DinoDash
                 ApplyBiomeVisuals(_prevBiomeIdx, _currBiomeIdx, _biomeBlend);
             }
 
-            // Climatic Micro-Events
+            // Pacing Waves & Boss Chases (CONCEPT.md Section 6)
+            TickPacingAndBosses(dt);
             TickClimateEvents(dt);
 
-            // Boss Chase trigger (~380m -> Apex Alpha, ~780m -> Quetzalcoatlus, ~1180m -> Colosso Eruption)
-            if (ActiveBoss == BossKind.None && _gm.Distance >= _nextBossMilestone)
+            // Spawn 3-lane chunks (skipped during 5s Respite celebration!)
+            _chunkTimer -= dt;
+            if (_chunkTimer <= 0f)
             {
-                BossKind nextKind = (_bossCycleIndex % 3) switch
+                if (CurrentWave == PacingWave.Respite)
                 {
-                    0 => BossKind.ApexAlpha,
-                    1 => BossKind.Quetzalcoatlus,
-                    _ => BossKind.ColossoEruption
-                };
-                _bossCycleIndex++;
-                _nextBossMilestone += 400;
-                StartBossChase(nextKind);
-            }
-            if (ActiveBoss != BossKind.None)
-                TickBossChase(dt);
-
-            // Spawners
-            _obstacleTimer -= dt;
-            if (_obstacleTimer <= 0f)
-            {
-                SpawnObstacle();
-                float minGap = Mathf.Max(0.70f, 1.55f - _gm.Distance * 0.00045f);
-                _obstacleTimer = minGap + Random.Range(0.25f, 0.72f);
-            }
-
-            _platformTimer -= dt;
-            if (_platformTimer <= 0f)
-            {
-                SpawnBridgeWithAmbers(30f);
-                _platformTimer = ActiveBoss == BossKind.ColossoEruption ? Random.Range(3.2f, 4.8f) : Random.Range(5.2f, 8.2f);
-            }
-
-            _collectibleTimer -= dt;
-            if (_collectibleTimer <= 0f)
-            {
-                SpawnCollectibleArc();
-                _collectibleTimer = Random.Range(1.7f, 2.8f);
+                    SpawnRespiteAmberShower(52f);
+                    _chunkTimer = 1.15f;
+                }
+                else
+                {
+                    SpawnSolvable3LaneChunk(64f);
+                    float minGap = Mathf.Max(0.75f, 1.48f - _gm.Distance * 0.0004f);
+                    _chunkTimer = minGap + NextFloat() * 0.35f;
+                }
             }
 
             _powerupTimer -= dt;
             if (_powerupTimer <= 0f)
             {
-                SpawnPowerupOrb();
-                _powerupTimer = Random.Range(12f, 18f);
+                SpawnPowerup(NextRange(-1, 2), 62f);
+                _powerupTimer = 11f + NextFloat() * 6f;
             }
 
-            TickPlatforms(dt, scrollSpeed);
+            TickBridges(dt, scrollSpeed);
             TickObstacles(dt, scrollSpeed);
             TickCollectibles(dt, scrollSpeed);
+        }
+
+        private void TickPacingAndBosses(float dt)
+        {
+            // Pursuing Apex Alpha appears behind the player whenever ShockwaveTension > 0.35 OR during Jungle Boss Chase!
+            if (_apexPursuer != null)
+            {
+                bool showPursuer = ActiveBoss == BossKind.ApexAlpha || _gm.ShockwaveTension > 0.32f;
+                _apexPursuer.SetActive(showPursuer);
+                if (showPursuer)
+                {
+                    float targetZ = ActiveBoss == BossKind.ApexAlpha
+                        ? -3.8f + Mathf.Sin(Time.time * 2.5f) * 0.7f
+                        : Mathf.Lerp(-8.5f, -2.5f, _gm.ShockwaveTension);
+                    float targetX = _gm.Player.transform.position.x;
+                    Vector3 cur = _apexPursuer.transform.position;
+                    cur.x = Mathf.Lerp(cur.x, targetX, dt * 4.5f);
+                    cur.z = Mathf.Lerp(cur.z, targetZ, dt * 3.5f);
+                    cur.y = Mathf.Abs(Mathf.Sin(Time.time * 12f)) * 0.22f;
+                    _apexPursuer.transform.position = cur;
+                }
+            }
+
+            if (_respiteTimer > 0f)
+            {
+                _respiteTimer -= dt;
+                CurrentWave = PacingWave.Respite;
+                if (_respiteTimer <= 0f) CurrentWave = PacingWave.Construction;
+                return;
+            }
+
+            if (ActiveBoss == BossKind.None)
+            {
+                float modDist = _gm.Distance % 400f;
+                CurrentWave = modDist < 250f ? PacingWave.Construction : PacingWave.Escalation;
+
+                if (_gm.Distance >= _nextBossMilestone)
+                {
+                    BossKind kind = (_bossCycleIndex % 3) switch
+                    {
+                        0 => BossKind.ApexAlpha,
+                        1 => BossKind.Quetzalcoatlus,
+                        _ => BossKind.ColossoEruption
+                    };
+                    _bossCycleIndex++;
+                    _nextBossMilestone += 400;
+                    StartBossChase(kind);
+                }
+                return;
+            }
+
+            // Active Boss Climax!
+            CurrentWave = PacingWave.Climax;
+            _bossTimer -= dt;
+            _bossActionCooldown -= dt;
+
+            if (ActiveBoss == BossKind.ApexAlpha && _bossActionCooldown <= 0f && _bossTimer > 2f)
+            {
+                _bossActionCooldown = 3.8f;
+                SpawnObstacleInLane(_gm.Player.CurrentLane, ObstacleKind.Meteor, 36f);
+                _gm.TriggerShake(0.32f);
+                DinoAudioManager.Instance?.PlaySlam();
+            }
+            else if (ActiveBoss == BossKind.Quetzalcoatlus && _quetzBoss != null)
+            {
+                if (!_quetzDiving && _bossActionCooldown <= 0f && _bossTimer > 2.5f)
+                {
+                    _quetzDiving = true;
+                    _bossActionCooldown = 4.4f;
+                    _quetzLane = _gm.Player.CurrentLane;
+                    _quetzZ = 56f;
+                    if (_quetzWarningStrip != null)
+                    {
+                        _quetzWarningStrip.SetActive(true);
+                        _quetzWarningStrip.transform.position = new Vector3(_quetzLane * DinoPlayerController.LaneWidth, 0.05f, 22f);
+                    }
+                    _gm.SpawnCallout(new Vector3(_quetzLane * DinoPlayerController.LaneWidth, 2.5f, 6f), "MERGULHO NA PISTA!", DinoPalette.FrenzyFlame);
+                }
+
+                if (_quetzDiving)
+                {
+                    _quetzZ -= 38f * dt;
+                    float diveY = _quetzZ > 24f ? Mathf.Lerp(6.2f, 1.55f, Mathf.InverseLerp(56f, 24f, _quetzZ)) : 1.55f;
+                    _quetzBoss.transform.position = new Vector3(_quetzLane * DinoPlayerController.LaneWidth, diveY, _quetzZ);
+
+                    // Hit check on player in that lane
+                    if (Mathf.Abs(_quetzZ) < 1.6f && _gm.Player.CurrentLane == _quetzLane && !_gm.Player.IsSliding && !_gm.Player.IsSmashing && _gm.Player.InvulnTimer <= 0f)
+                    {
+                        if (!_gm.Player.TryConsumeShield())
+                        {
+                            _gm.TriggerGameOver(ObstacleKind.Pterodactyl);
+                            return;
+                        }
+                    }
+
+                    if (_quetzZ < -12f)
+                    {
+                        _quetzDiving = false;
+                        if (_quetzWarningStrip != null) _quetzWarningStrip.SetActive(false);
+                    }
+                }
+                else
+                {
+                    _quetzBoss.transform.position = new Vector3(Mathf.Sin(Time.time * 1.6f) * 3.5f, 6.2f, 36f);
+                }
+            }
+            else if (ActiveBoss == BossKind.ColossoEruption && _bossActionCooldown <= 0f && _bossTimer > 2f)
+            {
+                _bossActionCooldown = 2.0f;
+                int lane = NextRange(-1, 2);
+                SpawnObstacleInLane(lane, ObstacleKind.LavaGeyser, 52f);
+                SpawnObstacleInLane(NextRange(-1, 2), ObstacleKind.Meteor, 44f);
+                _gm.TriggerShake(0.24f);
+            }
+
+            if (_bossTimer <= 0f)
+            {
+                BossKind finished = ActiveBoss;
+                ActiveBoss = BossKind.None;
+                _quetzDiving = false;
+                if (_quetzBoss != null) _quetzBoss.SetActive(false);
+                if (_quetzWarningStrip != null) _quetzWarningStrip.SetActive(false);
+                _respiteTimer = 5.0f; // 5-second celebratory Respite wave (CONCEPT.md Section 6!)
+                CurrentWave = PacingWave.Respite;
+                _gm.OnBossChaseSurvived(finished);
+                SpawnSingleCollectible(CollectibleKind.RareEgg, 0, 1.1f, 36f);
+            }
+        }
+
+        private void StartBossChase(BossKind kind)
+        {
+            ActiveBoss = kind;
+            _bossTimer = 18f;
+            _bossActionCooldown = 2.4f;
+            DinoAudioManager.Instance?.PlayDash();
+            _gm.TriggerShake(0.38f);
+
+            if (kind == BossKind.Quetzalcoatlus && _quetzBoss != null)
+            {
+                _quetzBoss.SetActive(true);
+                _quetzBoss.transform.position = new Vector3(0f, 6.5f, 45f);
+            }
+            string title = kind == BossKind.Quetzalcoatlus ? "QUETZALCOATLUS NO CÉU!"
+                : kind == BossKind.ColossoEruption ? "ERUPÇÃO DO COLOSSO!"
+                : "APEX ALPHA NA CAÇA!";
+            _gm.SpawnCallout(new Vector3(0f, 2.8f, 6f), title, DinoPalette.FrenzyFlame);
         }
 
         private void TickClimateEvents(float dt)
@@ -403,14 +658,13 @@ namespace DinoDash
                 _climateCooldown -= dt;
                 if (_climateCooldown <= 0f && ActiveBoss == BossKind.None)
                 {
-                    ActiveClimate = (ClimateEvent)Random.Range(1, 4);
-                    _climateTimer = 13f;
-                    _climateCooldown = 28f;
-                    string label = ActiveClimate == ClimateEvent.StormWind ? "VENTO DE TEMPESTADE! (+SALTO)"
+                    ActiveClimate = (ClimateEvent)NextRange(1, 4);
+                    _climateTimer = 12f;
+                    _climateCooldown = 26f;
+                    string lbl = ActiveClimate == ClimateEvent.StormWind ? "VENTO DE TEMPESTADE! (+SALTO)"
                         : ActiveClimate == ClimateEvent.AshRain ? "CHUVA DE CINZAS!"
-                        : "TREMOR SÍSMICO!";
-                    _gm.SpawnCallout(new Vector3(0f, 3.4f, 0f), label, DinoPalette.AmberBright);
-                    ApplyClimateParticles(true);
+                        : "TREMOR SÍSMICO! (PONTES DESABAM)";
+                    _gm.SpawnCallout(new Vector3(0f, 2.8f, 6f), lbl, DinoPalette.AmberBright);
                 }
             }
             else
@@ -419,398 +673,174 @@ namespace DinoDash
                 if (ActiveClimate == ClimateEvent.SeismicTremor)
                 {
                     _tremorTick -= dt;
-                    if (_tremorTick <= 0f)
-                    {
-                        _tremorTick = 1.6f;
-                        _gm.TriggerShake(0.14f);
-                    }
+                    if (_tremorTick <= 0f) { _tremorTick = 1.6f; _gm.TriggerShake(0.14f); }
                 }
-                if (_climateTimer <= 0f)
-                {
-                    ActiveClimate = ClimateEvent.None;
-                    ApplyClimateParticles(false);
-                }
+                if (_climateTimer <= 0f) ActiveClimate = ClimateEvent.None;
             }
         }
 
-        private void ApplyClimateParticles(bool active)
+        /// <summary>
+        /// Anti-Frustration 3-Lane Chunk Generator: always guarantees at least 1 open or jumpable/rollable lane!
+        /// </summary>
+        private void SpawnSolvable3LaneChunk(float z)
         {
-            if (ForegroundEmbers == null) return;
-            var em = ForegroundEmbers.emission;
-            var vel = ForegroundEmbers.velocityOverLifetime;
-            if (active && ActiveClimate == ClimateEvent.StormWind)
+            int safeLane = NextRange(-1, 2);
+            bool spawnBridge = NextFloat() < 0.28f;
+
+            if (spawnBridge)
             {
-                em.rateOverTime = 26f;
-                vel.x = -12f;
+                SpawnGroundedBridge(safeLane, z);
+                // Put ground obstacles in the other two lanes
+                for (int lane = -1; lane <= 1; lane++)
+                {
+                    if (lane == safeLane) continue;
+                    if (NextFloat() < 0.72f)
+                        SpawnObstacleInLane(lane, NextFloat() < 0.5f ? ObstacleKind.Boulder : ObstacleKind.Log, z);
+                }
+                return;
             }
-            else if (active && ActiveClimate == ClimateEvent.AshRain)
+
+            // Place a guiding Amber line in the safe/reward lane!
+            if (NextFloat() < 0.75f)
+                SpawnAmberLine(safeLane, z - 4f, 5, 0.75f);
+
+            int count = CurrentWave == PacingWave.Construction ? 1 : 2;
+            int placed = 0;
+            for (int lane = -1; lane <= 1; lane++)
             {
-                em.rateOverTime = 34f;
-                vel.x = -6f;
-            }
-            else
-            {
-                em.rateOverTime = 12f;
-                vel.x = -4.2f;
+                if (lane == safeLane) continue;
+                if (placed >= count && NextFloat() > 0.35f) continue;
+
+                float r = NextFloat();
+                ObstacleKind kind = r < 0.28f ? ObstacleKind.Log
+                    : r < 0.52f ? ObstacleKind.Boulder
+                    : r < 0.72f ? ObstacleKind.Pterodactyl
+                    : r < 0.86f ? ObstacleKind.RockPillar
+                    : (_currBiomeIdx >= 1 ? ObstacleKind.LavaGeyser : ObstacleKind.Log);
+                SpawnObstacleInLane(lane, kind, z + NextFloat() * 2.5f);
+                placed++;
             }
         }
 
-        private void ScrollSceneryList(List<Transform> list, float dx, float minX, float wrapSpan)
+        private void SpawnRespiteAmberShower(float z)
         {
-            for (int i = 0; i < list.Count; i++)
-            {
-                var t = list[i];
-                if (t == null) continue;
-                Vector3 p = t.position;
-                p.x -= dx;
-                if (p.x < minX) p.x += wrapSpan;
-                t.position = p;
-            }
+            for (int lane = -1; lane <= 1; lane++)
+                SpawnAmberLine(lane, z, 3, 0.8f);
         }
 
-        private void StartBossChase(BossKind kind)
+        private void SpawnGroundedBridge(int lane, float z)
         {
-            ActiveBoss = kind;
-            _bossTimer = 18f;
-            _bossActionCooldown = 3.2f;
-            DinoAudioManager.Instance?.PlayDash();
-            _gm.TriggerShake(0.42f);
+            var go = RentBridge();
+            if (go == null) return;
+            float x = lane * DinoPlayerController.LaneWidth;
+            go.transform.position = new Vector3(x, 0f, z);
+            go.transform.rotation = Quaternion.identity;
 
-            if (kind == BossKind.ApexAlpha)
+            _bridges.Add(new ActiveBridge
             {
-                _bossX = -12f;
-                if (_activeApexBoss != null)
-                {
-                    _activeApexBoss.SetActive(true);
-                    _activeApexBoss.transform.position = new Vector3(_bossX, 0f, 0.6f);
-                }
-                _gm.SpawnCallout(new Vector3(0f, 3.6f, 0f), "APEX ALPHA NA CAÇA!", DinoPalette.FrenzyFlame);
-            }
-            else if (kind == BossKind.Quetzalcoatlus)
-            {
-                _bossX = 16f;
-                _quetzY = 6.2f;
-                _quetzDivePhase = 0f;
-                if (_activeQuetzBoss != null)
-                {
-                    _activeQuetzBoss.SetActive(true);
-                    _activeQuetzBoss.transform.position = new Vector3(_bossX, _quetzY, 0.2f);
-                }
-                _gm.SpawnCallout(new Vector3(0f, 3.6f, 0f), "QUETZALCOATLUS NO CÉU!", DinoPalette.AmberGold);
-            }
-            else if (kind == BossKind.ColossoEruption)
-            {
-                _gm.SpawnCallout(new Vector3(0f, 3.6f, 0f), "ERUPÇÃO DO COLOSSO!", DinoPalette.FrenzyFlame);
-                SpawnBridgeWithAmbers(22f);
-            }
+                Root = go,
+                Lane = lane,
+                DeckY = 1.68f,
+                RampStartZ = -5.6f,
+                DeckEndZ = 2.9f,
+                CrumbleTriggered = false,
+                CrumbleTimer = 0f
+            });
+
+            // Guiding ambers climbing the ramp + Rare Egg on top of the bridge!
+            SpawnSingleCollectible(CollectibleKind.Amber, lane, 1.15f, z - 4.0f);
+            SpawnSingleCollectible(CollectibleKind.Amber, lane, 2.25f, z - 1.5f);
+            bool rareEgg = NextFloat() < 0.45f;
+            SpawnSingleCollectible(rareEgg ? CollectibleKind.RareEgg : CollectibleKind.Amber, lane, 2.40f, z + 0.5f);
+            SpawnSingleCollectible(CollectibleKind.Amber, lane, 2.25f, z + 2.2f);
         }
 
-        private void TickBossChase(float dt)
+        private void SpawnObstacleInLane(int lane, ObstacleKind kind, float z)
         {
-            _bossTimer -= dt;
+            var go = RentObstacle(kind);
+            if (go == null) return;
+            float x = lane * DinoPlayerController.LaneWidth;
+            float y = kind == ObstacleKind.Pterodactyl ? 1.55f : kind == ObstacleKind.Meteor ? 11.5f : 0f;
+            go.transform.position = new Vector3(x, y, z);
 
-            if (ActiveBoss == BossKind.ApexAlpha && _activeApexBoss != null)
+            GameObject ring = null;
+            if (kind == ObstacleKind.Meteor)
             {
-                float targetX = _bossTimer > 1.5f ? -3.6f + Mathf.Sin(Time.time * 2.2f) * 0.7f : -16f;
-                _bossActionCooldown -= dt;
-                if (_bossActionCooldown <= 0f && _bossTimer > 3f)
-                {
-                    _bossActionCooldown = 5.2f;
-                    targetX = -2.2f;
-                    _gm.TriggerShake(0.34f);
-                    DinoAudioManager.Instance?.PlaySlam();
-                    SpawnMeteorHazard();
-                    _gm.SpawnCallout(new Vector3(-2.4f, 3.1f, 0f), "CUIDADO! INVESTIDA!", DinoPalette.AmberBright);
-                }
-                _bossX = Mathf.Lerp(_bossX, targetX, dt * 3.2f);
-                float stompY = Mathf.Abs(Mathf.Sin(Time.time * 11f)) * 0.25f;
-                _activeApexBoss.transform.position = new Vector3(_bossX, stompY, 0.55f);
-                _activeApexBoss.transform.rotation = Quaternion.Euler(Mathf.Cos(Time.time * 11f) * 3f, 180f, Mathf.Sin(Time.time * 11f) * 4f);
-            }
-            else if (ActiveBoss == BossKind.Quetzalcoatlus && _activeQuetzBoss != null)
-            {
-                // Flapping giant wings!
-                float flap = Mathf.Sin(Time.time * 9.5f) * 26f;
-                if (_quetzWingL != null) _quetzWingL.localRotation = Quaternion.Euler(flap, 0f, 0f);
-                if (_quetzWingR != null) _quetzWingR.localRotation = Quaternion.Euler(-flap, 0f, 0f);
-
-                _bossActionCooldown -= dt;
-                if (_quetzDivePhase <= 0f && _bossActionCooldown <= 0f && _bossTimer > 2.5f)
-                {
-                    // Start telegraphed dive-bomb!
-                    _quetzDivePhase = 2.4f;
-                    _bossActionCooldown = 4.6f;
-                    if (_quetzDiveRing != null)
-                    {
-                        _quetzDiveRing.SetActive(true);
-                        _quetzDiveRing.transform.position = new Vector3(1.5f, 0.05f, 0f);
-                    }
-                    _gm.SpawnCallout(new Vector3(1.5f, 3.2f, 0f), "MERGULHO AÉREO! ABAIXE!", DinoPalette.FrenzyFlame);
-                    DinoAudioManager.Instance?.PlayDash();
-                }
-
-                if (_quetzDivePhase > 0f)
-                {
-                    _quetzDivePhase -= dt;
-                    if (_quetzDivePhase > 1.4f)
-                    {
-                        // Telegraph hover upper-right
-                        _bossX = Mathf.Lerp(_bossX, 11.5f, dt * 4f);
-                        _quetzY = Mathf.Lerp(_quetzY, 6.4f, dt * 4f);
-                        if (_quetzDiveRing != null)
-                        {
-                            float p = 2.4f + Mathf.Sin(Time.time * 24f) * 0.45f;
-                            _quetzDiveRing.transform.localScale = new Vector3(p, 0.03f, 2.2f);
-                        }
-                    }
-                    else
-                    {
-                        // Fast swoop across mid-height (slide under or double-jump over!)
-                        if (_quetzDiveRing != null) _quetzDiveRing.SetActive(false);
-                        _bossX -= 22f * dt;
-                        _quetzY = Mathf.Lerp(_quetzY, 1.55f, dt * 8f);
-
-                        // Collision check with player during dive!
-                        var pBox = _gm.Player.GetHitbox();
-                        var qBox = new Bounds(new Vector3(_bossX, _quetzY, 0f), new Vector3(2.8f, 1.0f, 1.4f));
-                        if (pBox.Intersects(qBox) && !_gm.Player.IsSmashing && _gm.Player.InvulnTimer <= 0f)
-                        {
-                            if (!_gm.Player.TryConsumeShield())
-                            {
-                                _gm.TriggerGameOver(ObstacleKind.Pterodactyl);
-                                return;
-                            }
-                        }
-                        if (_bossX < -13f)
-                        {
-                            _bossX = 18f;
-                            _quetzY = 6.5f;
-                            _quetzDivePhase = 0f;
-                        }
-                    }
-                }
-                else
-                {
-                    // Menacing patrol in upper-right sky
-                    float targetX = _bossTimer > 1.5f ? 8.5f + Mathf.Sin(Time.time * 1.8f) * 2.2f : 22f;
-                    _bossX = Mathf.Lerp(_bossX, targetX, dt * 3f);
-                    _quetzY = Mathf.Lerp(_quetzY, 5.4f + Mathf.Cos(Time.time * 2.4f) * 0.45f, dt * 3f);
-                }
-
-                _activeQuetzBoss.transform.position = new Vector3(_bossX, _quetzY, 0.1f);
-            }
-            else if (ActiveBoss == BossKind.ColossoEruption)
-            {
-                _bossActionCooldown -= dt;
-                if (_bossActionCooldown <= 0f && _bossTimer > 2f)
-                {
-                    _bossActionCooldown = 2.1f;
-                    SpawnLavaGeyser(24f);
-                    SpawnMeteorHazard();
-                    _gm.TriggerShake(0.24f);
-                }
+                ring = RentRing();
+                ring.transform.position = new Vector3(x, 0.04f, z - 8f);
             }
 
-            if (_bossTimer <= 0f)
-                FinishBossChase();
-        }
+            Transform plume = kind == ObstacleKind.LavaGeyser ? go.transform.Find("PlumePivot") : null;
+            if (plume != null) plume.localScale = new Vector3(1f, 0.14f, 1f);
 
-        private void FinishBossChase()
-        {
-            BossKind finished = ActiveBoss;
-            ActiveBoss = BossKind.None;
-            if (_activeApexBoss != null) _activeApexBoss.SetActive(false);
-            if (_activeQuetzBoss != null) _activeQuetzBoss.SetActive(false);
-            if (_quetzDiveRing != null) _quetzDiveRing.SetActive(false);
-            _gm.OnBossChaseSurvived(finished);
-            SpawnSingleCollectible(CollectibleKind.RareEgg, 19f, 2.2f);
-        }
-
-        private void SpawnObstacle()
-        {
-            float roll = Random.value;
-            float spawnX = 28f;
-
-            if (roll < 0.24f && PrefabLog != null)
-            {
-                var go = Instantiate(PrefabLog, new Vector3(spawnX, 0f, 0f), Quaternion.identity, transform);
-                go.SetActive(true);
-                _obstacles.Add(new ActiveObstacle { Kind = ObstacleKind.Log, Root = go, Width = 1.25f, Height = 0.88f });
-            }
-            else if (roll < 0.48f && PrefabBoulder != null)
-            {
-                var go = Instantiate(PrefabBoulder, new Vector3(spawnX, 0f, 0f), Quaternion.identity, transform);
-                go.SetActive(true);
-                _obstacles.Add(new ActiveObstacle { Kind = ObstacleKind.Boulder, Root = go, Width = 1.25f, Height = 1.25f });
-            }
-            else if (roll < 0.64f && PrefabRockPillar != null)
-            {
-                var go = Instantiate(PrefabRockPillar, new Vector3(spawnX, 0f, 0f), Quaternion.identity, transform);
-                go.SetActive(true);
-                _obstacles.Add(new ActiveObstacle { Kind = ObstacleKind.RockPillar, Root = go, Width = 1.2f, Height = 2.1f });
-            }
-            else if (roll < 0.78f && (_currBiomeIdx >= 1 || Random.value < 0.35f) && PrefabLavaGeyser != null)
-            {
-                SpawnLavaGeyser(spawnX);
-            }
-            else if ((roll < 0.92f || _currBiomeIdx == 0) && PrefabPterodactyl != null)
-            {
-                bool midHigh = Random.value < 0.62f;
-                float y = midHigh ? 1.55f : 0.75f;
-                var go = Instantiate(PrefabPterodactyl, new Vector3(spawnX + 2f, y, 0f), PrefabPterodactyl.transform.rotation, transform);
-                go.SetActive(true);
-                Transform wl = go.transform.Find("Wing_L");
-                Transform wr = go.transform.Find("Wing_R");
-                _obstacles.Add(new ActiveObstacle
-                {
-                    Kind = ObstacleKind.Pterodactyl,
-                    Root = go,
-                    WingL = wl,
-                    WingR = wr,
-                    Width = 1.45f,
-                    Height = 0.78f,
-                    ExtraSpeed = 3.2f + _currBiomeIdx * 0.9f,
-                    WingPhase = Random.Range(0f, 6.28f)
-                });
-            }
-            else
-            {
-                SpawnMeteorHazard();
-            }
-        }
-
-        private void SpawnLavaGeyser(float spawnX)
-        {
-            if (PrefabLavaGeyser == null) return;
-            var go = Instantiate(PrefabLavaGeyser, new Vector3(spawnX, 0f, 0f), Quaternion.identity, transform);
-            go.SetActive(true);
-            Transform plume = go.transform.Find("PlumePivot");
-            if (plume != null) plume.localScale = new Vector3(1f, 0.12f, 1f);
             _obstacles.Add(new ActiveObstacle
             {
-                Kind = ObstacleKind.LavaGeyser,
+                Kind = kind,
                 Root = go,
                 PlumePivot = plume,
-                Width = 1.25f,
-                Height = 2.45f,
-                WarnTimer = 0.65f
-            });
-        }
-
-        private void SpawnMeteorHazard()
-        {
-            if (PrefabMeteor == null) return;
-            float targetX = Random.Range(7f, 15f);
-            var go = Instantiate(PrefabMeteor, new Vector3(targetX + 8.5f, 11.5f, 0f), Quaternion.identity, transform);
-            go.SetActive(true);
-            var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            Destroy(ring.GetComponent<Collider>());
-            ring.transform.SetParent(transform, false);
-            ring.transform.position = new Vector3(targetX, 0.04f, 0f);
-            ring.transform.localScale = new Vector3(1.5f, 0.02f, 1.5f);
-            ring.GetComponent<Renderer>().sharedMaterial = _matWarnRing;
-
-            _obstacles.Add(new ActiveObstacle
-            {
-                Kind = ObstacleKind.Meteor,
-                Root = go,
                 WarningRing = ring,
-                Width = 1.15f,
-                Height = 1.15f,
-                VelX = -10.5f,
-                VelY = -14.2f,
-                WarnTimer = 0.45f
+                Lane = lane,
+                Width = 1.8f,
+                Height = kind == ObstacleKind.Log ? 0.92f : kind == ObstacleKind.Pterodactyl ? 0.85f : kind == ObstacleKind.Boulder ? 1.45f : 2.1f,
+                LengthZ = kind == ObstacleKind.Log ? 1.15f : 1.55f,
+                BaseY = y,
+                ExtraSpeed = kind == ObstacleKind.Pterodactyl ? 6.5f : 0f,
+                WarnTimer = kind == ObstacleKind.Meteor ? 0.5f : 0f
             });
         }
 
-        private void SpawnBridgeWithAmbers(float x)
+        private void SpawnAmberLine(int lane, float startZ, int count, float y)
         {
-            if (PrefabBridge == null) return;
-            const float deckY = 2.65f;
-            var go = Instantiate(PrefabBridge, new Vector3(x, deckY - 0.55f, 0f), Quaternion.identity, transform);
-            go.SetActive(true);
-            _platforms.Add(new ActivePlatform { Root = go, HalfWidth = 2.75f, SurfaceY = deckY });
-
-            for (int i = -2; i <= 2; i++)
-            {
-                bool isEgg = (i == 0 && Random.value < 0.35f);
-                SpawnSingleCollectible(isEgg ? CollectibleKind.RareEgg : CollectibleKind.Amber, x + i * 1.15f, deckY + 0.85f);
-            }
+            for (int i = 0; i < count; i++)
+                SpawnSingleCollectible(CollectibleKind.Amber, lane, y, startZ + i * 2.4f);
         }
 
-        private void SpawnCollectibleArc()
+        private void SpawnPowerup(int lane, float z)
         {
-            float baseX = 27f;
-            if (Random.value < 0.55f)
-            {
-                for (int i = 0; i < 5; i++)
-                {
-                    float t = i / 4f;
-                    float y = 0.85f + Mathf.Sin(t * Mathf.PI) * 2.2f;
-                    SpawnSingleCollectible(CollectibleKind.Amber, baseX + i * 1.25f, y);
-                }
-            }
-            else
-            {
-                for (int i = 0; i < 4; i++)
-                    SpawnSingleCollectible(CollectibleKind.Amber, baseX + i * 1.2f, 0.65f);
-            }
+            CollectibleKind kind = (CollectibleKind)NextRange((int)CollectibleKind.PowerMagnet, (int)CollectibleKind.PowerFrenzy + 1);
+            SpawnSingleCollectible(kind, lane, 1.35f, z);
         }
 
-        private void SpawnPowerupOrb()
+        private void SpawnSingleCollectible(CollectibleKind kind, int lane, float y, float z)
         {
-            CollectibleKind kind = (CollectibleKind)Random.Range((int)CollectibleKind.PowerMagnet, (int)CollectibleKind.PowerFrenzy + 1);
-            SpawnSingleCollectible(kind, 29f, Random.Range(1.6f, 3.2f));
-        }
-
-        private void SpawnSingleCollectible(CollectibleKind kind, float x, float y)
-        {
-            GameObject go;
-            if (kind == CollectibleKind.Amber && PrefabAmber != null)
-            {
-                go = Instantiate(PrefabAmber, new Vector3(x, y, 0f), Quaternion.identity, transform);
-                go.SetActive(true);
-            }
-            else if (kind == CollectibleKind.RareEgg && PrefabEgg != null)
-            {
-                go = Instantiate(PrefabEgg, new Vector3(x, y, 0f), Quaternion.identity, transform);
-                go.SetActive(true);
-            }
-            else
-            {
-                go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                Destroy(go.GetComponent<Collider>());
-                go.transform.SetParent(transform, false);
-                go.transform.position = new Vector3(x, y, 0f);
-                go.transform.rotation = Quaternion.Euler(45f, 45f, 45f);
-                go.transform.localScale = Vector3.one * 0.62f;
-                var r = go.GetComponent<Renderer>();
-                r.sharedMaterial = kind == CollectibleKind.PowerMagnet ? _matPowerMagnet
-                    : kind == CollectibleKind.PowerShield ? _matPowerShield
-                    : _matPowerFrenzy;
-            }
-
+            var go = RentCollectible(kind);
+            if (go == null) return;
+            go.transform.position = new Vector3(lane * DinoPlayerController.LaneWidth, y, z);
             _collectibles.Add(new ActiveCollectible
             {
                 Kind = kind,
                 Root = go,
                 BaseY = y,
-                BobPhase = Random.Range(0f, 6.28f),
-                Radius = kind == CollectibleKind.Amber ? 0.65f : 0.82f
+                BobPhase = NextFloat() * 6.28f,
+                Radius = kind == CollectibleKind.Amber ? 0.72f : 0.88f
             });
         }
 
-        private void TickPlatforms(float dt, float speed)
+        private void TickBridges(float dt, float speed)
         {
-            for (int i = _platforms.Count - 1; i >= 0; i--)
+            for (int i = _bridges.Count - 1; i >= 0; i--)
             {
-                var p = _platforms[i];
-                if (p.Root == null) { _platforms.RemoveAt(i); continue; }
-                p.Root.transform.position += Vector3.left * (speed * dt);
-                if (p.Root.transform.position.x < -16f)
+                var b = _bridges[i];
+                if (b.Root == null) { _bridges.RemoveAt(i); continue; }
+                Vector3 p = b.Root.transform.position;
+                p.z -= speed * dt;
+
+                // Seismic Tremor crumble 0.6s after touch!
+                if (b.CrumbleTriggered)
                 {
-                    Destroy(p.Root);
-                    _platforms.RemoveAt(i);
+                    b.CrumbleTimer -= dt;
+                    if (b.CrumbleTimer <= 0f)
+                        p.y -= 14f * dt;
+                    else
+                        p.x = b.Lane * DinoPlayerController.LaneWidth + Mathf.Sin(Time.time * 48f) * 0.08f;
+                }
+
+                b.Root.transform.position = p;
+                if (p.z < -16f || p.y < -6f)
+                {
+                    b.Root.SetActive(false);
+                    _bridgePool.Enqueue(b.Root);
+                    _bridges.RemoveAt(i);
                 }
             }
         }
@@ -825,67 +855,54 @@ namespace DinoDash
                 var o = _obstacles[i];
                 if (o.Root == null) { _obstacles.RemoveAt(i); continue; }
 
+                Vector3 pos = o.Root.transform.position;
                 if (o.Kind == ObstacleKind.Meteor)
                 {
+                    pos.z -= speed * dt;
+                    if (o.WarningRing != null)
+                        o.WarningRing.transform.position = new Vector3(pos.x, 0.04f, pos.z);
                     if (o.WarnTimer > 0f)
                     {
                         o.WarnTimer -= dt;
-                        if (o.WarningRing != null)
-                        {
-                            float pulse = 1.25f + Mathf.Sin(Time.time * 24f) * 0.3f;
-                            o.WarningRing.transform.localScale = new Vector3(pulse, 0.02f, pulse);
-                        }
                     }
                     else
                     {
-                        o.Root.transform.position += new Vector3(o.VelX * dt, o.VelY * dt, 0f);
-                        o.Root.transform.Rotate(240f * dt, 180f * dt, 0f, Space.Self);
-                        if (o.Root.transform.position.y <= 0.1f)
+                        pos.y -= 18f * dt;
+                        o.Root.transform.Rotate(220f * dt, 160f * dt, 0f, Space.Self);
+                        if (pos.y <= 0.15f)
                         {
                             player.EmitBurst(DinoPalette.FrenzyFlame, 14);
                             _gm.TriggerShake(0.18f);
-                            Destroy(o.Root);
-                            if (o.WarningRing != null) Destroy(o.WarningRing);
+                            ReturnObstacle(o);
                             _obstacles.RemoveAt(i);
                             continue;
                         }
                     }
+                    o.Root.transform.position = pos;
                 }
                 else
                 {
-                    o.Root.transform.position += Vector3.left * ((speed + o.ExtraSpeed) * dt);
-                    if (o.Kind == ObstacleKind.Pterodactyl)
+                    pos.z -= (speed + o.ExtraSpeed) * dt;
+                    o.Root.transform.position = pos;
+                    if (o.Kind == ObstacleKind.LavaGeyser && o.PlumePivot != null)
                     {
-                        o.WingPhase += dt * 15f;
-                        float flap = Mathf.Sin(o.WingPhase) * 32f;
-                        if (o.WingL != null) o.WingL.localRotation = Quaternion.Euler(flap, 0f, 0f);
-                        if (o.WingR != null) o.WingR.localRotation = Quaternion.Euler(-flap, 0f, 0f);
-                    }
-                    else if (o.Kind == ObstacleKind.LavaGeyser && o.PlumePivot != null)
-                    {
-                        // Erupt upward dramatically as the geyser approaches the player!
-                        float distToPlayer = o.Root.transform.position.x - player.transform.position.x;
-                        float targetScaleY = distToPlayer < 14f ? 1.15f + Mathf.Sin(Time.time * 18f) * 0.12f : 0.15f;
+                        float targetY = pos.z < 22f ? 1.15f + Mathf.Sin(Time.time * 18f) * 0.12f : 0.14f;
                         Vector3 sc = o.PlumePivot.localScale;
-                        sc.y = Mathf.Lerp(sc.y, targetScaleY, dt * 8f);
+                        sc.y = Mathf.Lerp(sc.y, targetY, dt * 8f);
                         o.PlumePivot.localScale = sc;
                     }
                 }
 
-                Vector3 op = o.Root.transform.position;
-                if (op.x < -14f)
+                if (pos.z < -14f)
                 {
-                    Destroy(o.Root);
-                    if (o.WarningRing != null) Destroy(o.WarningRing);
+                    ReturnObstacle(o);
                     _obstacles.RemoveAt(i);
                     continue;
                 }
 
-                float effHeight = o.Kind == ObstacleKind.LavaGeyser && o.PlumePivot != null
-                    ? Mathf.Max(0.6f, o.Height * o.PlumePivot.localScale.y) : o.Height;
                 float centerY = (o.Kind == ObstacleKind.Pterodactyl || o.Kind == ObstacleKind.Meteor)
-                    ? op.y : op.y + effHeight * 0.5f;
-                Bounds oBox = new Bounds(new Vector3(op.x, centerY, 0f), new Vector3(o.Width, effHeight, 1.2f));
+                    ? pos.y : pos.y + o.Height * 0.5f;
+                Bounds oBox = new Bounds(new Vector3(pos.x, centerY, pos.z), new Vector3(o.Width, o.Height, o.LengthZ));
 
                 if (!o.HitProcessed && pBox.Intersects(oBox))
                 {
@@ -894,17 +911,16 @@ namespace DinoDash
                     if (o.Kind == ObstacleKind.Boulder && player.IsFastFalling)
                     {
                         player.TriggerSlamBounce();
-                        _gm.OnObstacleSmashed(op, true);
-                        Destroy(o.Root);
+                        _gm.OnObstacleSmashed(pos, true);
+                        ReturnObstacle(o);
                         _obstacles.RemoveAt(i);
                         continue;
                     }
 
                     if (player.IsSmashing)
                     {
-                        _gm.OnObstacleSmashed(op, false);
-                        Destroy(o.Root);
-                        if (o.WarningRing != null) Destroy(o.WarningRing);
+                        _gm.OnObstacleSmashed(pos, false);
+                        ReturnObstacle(o);
                         _obstacles.RemoveAt(i);
                         continue;
                     }
@@ -914,16 +930,15 @@ namespace DinoDash
                     if (o.Kind == ObstacleKind.Log && _gm.ShockwaveTension < 0.72f)
                     {
                         player.ApplyTripStumble();
-                        _gm.OnPlayerTripped(op);
-                        Destroy(o.Root);
+                        _gm.OnPlayerTripped(pos);
+                        ReturnObstacle(o);
                         _obstacles.RemoveAt(i);
                         continue;
                     }
 
                     if (player.TryConsumeShield())
                     {
-                        Destroy(o.Root);
-                        if (o.WarningRing != null) Destroy(o.WarningRing);
+                        ReturnObstacle(o);
                         _obstacles.RemoveAt(i);
                         continue;
                     }
@@ -932,13 +947,14 @@ namespace DinoDash
                     return;
                 }
 
-                if (!o.CloseCallAwarded && !o.HitProcessed && op.x < player.transform.position.x - 0.5f && op.x > player.transform.position.x - 1.6f)
+                // Close Call (Esquiva Perfeita)
+                if (!o.CloseCallAwarded && !o.HitProcessed && pos.z < -0.6f && pos.z > -2.2f)
                 {
-                    float dist = Vector2.Distance(new Vector2(player.transform.position.x, pBox.center.y), new Vector2(op.x, centerY));
-                    if (dist < 2.25f)
+                    float dx = Mathf.Abs(player.transform.position.x - pos.x);
+                    if (dx < 2.2f)
                     {
                         o.CloseCallAwarded = true;
-                        _gm.OnCloseCall(player.transform.position + Vector3.up * 2.0f);
+                        _gm.OnCloseCall(player.transform.position + Vector3.up * 2.1f);
                     }
                 }
             }
@@ -957,25 +973,25 @@ namespace DinoDash
 
                 c.BobPhase += dt * 4.5f;
                 Vector3 pos = c.Root.transform.position;
-                pos.x -= speed * dt;
-                pos.y = c.BaseY + Mathf.Sin(c.BobPhase) * 0.16f;
+                pos.z -= speed * dt;
+                pos.y = c.BaseY + Mathf.Sin(c.BobPhase) * 0.14f;
 
                 if (player.MagnetTimer > 0f && (c.Kind == CollectibleKind.Amber || c.Kind == CollectibleKind.RareEgg))
                 {
                     Vector3 toPlayer = pCenter - pos;
-                    if (toPlayer.magnitude < 8.5f)
+                    if (toPlayer.magnitude < 11f)
                     {
-                        pos += toPlayer.normalized * (24f * dt);
+                        pos += toPlayer.normalized * (28f * dt);
                         c.BaseY = pos.y;
                     }
                 }
 
                 c.Root.transform.position = pos;
-                c.Root.transform.Rotate(0f, 110f * dt, 0f, Space.Self);
+                c.Root.transform.Rotate(0f, 120f * dt, 0f, Space.Self);
 
-                if (pos.x < -12f)
+                if (pos.z < -12f)
                 {
-                    Destroy(c.Root);
+                    ReturnCollectible(c);
                     _collectibles.RemoveAt(i);
                     continue;
                 }
@@ -984,7 +1000,7 @@ namespace DinoDash
                 if (pBox.Intersects(cBox))
                 {
                     _gm.OnCollectiblePicked(c.Kind, pos);
-                    Destroy(c.Root);
+                    ReturnCollectible(c);
                     _collectibles.RemoveAt(i);
                 }
             }
@@ -1006,46 +1022,30 @@ namespace DinoDash
                 KeyDirectionalLight.color = Color.Lerp(a.SunColor, b.SunColor, t);
                 KeyDirectionalLight.intensity = Mathf.Lerp(a.SunIntensity, b.SunIntensity, t);
             }
-
             if (SkyboxMat != null)
             {
                 SkyboxMat.SetColor("_SkyTint", Color.Lerp(a.SkyTint, b.SkyTint, t));
                 SkyboxMat.SetColor("_GroundColor", Color.Lerp(a.GroundHorizonColor, b.GroundHorizonColor, t));
             }
-
             if (MeteorSkyRenderer != null && MeteorSkyRenderer.sharedMaterial != null)
             {
                 Color mg = Color.Lerp(a.MeteorGlow, b.MeteorGlow, t);
                 MeteorSkyRenderer.sharedMaterial.SetColor("_BaseColor", mg);
-                MeteorSkyRenderer.sharedMaterial.SetColor("_EmissionColor", mg * 2.8f);
+                MeteorSkyRenderer.sharedMaterial.SetColor("_EmissionColor", mg * 3.0f);
             }
-
-            if (GroundTrackSegments != null && BiomeGroundTextures != null && BiomeGroundTextures.Length > 0)
+            if (TrackRenderer != null && TrackRenderer.sharedMaterial != null && BiomeGroundTextures != null && BiomeGroundTextures.Length > 0)
             {
-                Texture2D targetTex = BiomeGroundTextures[idxB % BiomeGroundTextures.Length];
-                Color trackTint = Color.Lerp(a.TrackTint, b.TrackTint, t);
-                for (int i = 0; i < GroundTrackSegments.Length; i++)
-                {
-                    if (GroundTrackSegments[i] == null || GroundTrackSegments[i].sharedMaterial == null) continue;
-                    GroundTrackSegments[i].sharedMaterial.SetColor("_BaseColor", trackTint);
-                    if (t >= 0.45f && targetTex != null)
-                        GroundTrackSegments[i].sharedMaterial.SetTexture("_BaseMap", targetTex);
-                }
+                TrackRenderer.sharedMaterial.SetColor("_BaseColor", Color.Lerp(a.TrackTint, b.TrackTint, t));
+                if (t >= 0.45f) TrackRenderer.sharedMaterial.SetTexture("_BaseMap", BiomeGroundTextures[idxB % BiomeGroundTextures.Length]);
             }
-
             if (ValleyFloorRenderer != null && ValleyFloorRenderer.sharedMaterial != null)
-            {
                 ValleyFloorRenderer.sharedMaterial.SetColor("_BaseColor", Color.Lerp(a.GroundHorizonColor, b.GroundHorizonColor, t));
-            }
-
             if (FarMountainRenderers != null)
             {
                 Color mt = Color.Lerp(a.MountainTint, b.MountainTint, t);
                 for (int i = 0; i < FarMountainRenderers.Length; i++)
-                {
                     if (FarMountainRenderers[i] != null && FarMountainRenderers[i].sharedMaterial != null)
                         FarMountainRenderers[i].sharedMaterial.SetColor("_BaseColor", mt);
-                }
             }
         }
     }

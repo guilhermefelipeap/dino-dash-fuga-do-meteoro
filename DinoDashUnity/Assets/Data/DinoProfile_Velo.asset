@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dddcb19901af072459fb4f095f58c4b5, type: 3}
+  m_Name: DinoProfile_Velo
+  m_EditorClassIdentifier: Assembly-CSharp::DinoDash.DinoProfileSO
+  Id: 1
+  DisplayName: Velo
+  RoleLabel: "\xC1GIL"
+  PassiveDescription: "Pulo alto + F\xFAria r\xE1pida"
+  ThemeColor: {r: 0.18431373, g: 0.72156864, b: 0.9019608, a: 1}
+  UnlockAmberCost: 250
+  UnlockDnaCost: 0
+  SpeedMultiplier: 1.08
+  JumpMultiplier: 1.09
+  FuryGainMultiplier: 1.35
+  DashDuration: 1.2
+  SmashBonus: 60
+  StartsWithShield: 0
+  RegenShieldOnBiome: 0
+  HasSeismicSlam: 0
+  CanGlide: 0

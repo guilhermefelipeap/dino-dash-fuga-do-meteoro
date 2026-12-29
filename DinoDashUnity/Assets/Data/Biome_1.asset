@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 0}
+  m_Name: Biome_1
+  m_EditorClassIdentifier: Assembly-CSharp:DinoDash:BiomeConfigSO
+  BiomeName: "C\xC2NION VERMELHO"
+  SkyTint: {r: 0.32156864, g: 0.12941177, b: 0.25882354, a: 1}
+  HorizonColor: {r: 0.29411766, g: 0.12156863, b: 0.09803922, a: 1}
+  FogColor: {r: 0.8509804, g: 0.43137255, b: 0.23529412, a: 1}
+  FogDensity: 0.012
+  SunColor: {r: 1, g: 0.72156864, b: 0.47843137, a: 1}
+  SunIntensity: 1.45
+  TrackTexture: {fileID: 2800000, guid: 8fb3c8d68c1401f4687bcc8387974e83, type: 3}

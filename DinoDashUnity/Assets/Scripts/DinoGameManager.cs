@@ -5,8 +5,8 @@ using Unity.Cinemachine;
 namespace DinoDash
 {
     /// <summary>
-    /// Single unified run-state owner (Title -> Playing -> Paused -> Ended),
-    /// scoring/combo/shockwave director, and Cinemachine 3.x reactive 2.5D camera feel controller.
+    /// Unified State Machine (Title, Playing, Paused, Ended), Daily Challenge Seed,
+    /// Mission Tracker, 1x Revive / 2x Amber, and Subway Surfers Behind-the-Dino Cinemachine 3.x Rig!
     /// </summary>
     [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
     public partial class DinoGameManager : MonoBehaviour
@@ -18,20 +18,29 @@ namespace DinoDash
         public DinoWorldManager World;
         public DinoUIManager UI;
         public CinemachineCamera GameplayCamera;
+        public CinemachineFollow CameraFollow;
         public CinemachineImpulseSource ImpulseSource;
         public Transform CameraFollowTarget;
 
-        // Public observable run state
+        [Header("Data-Driven ScriptableObjects (CONCEPT.md Section 12)")]
+        public DinoProfileSO[] DinoProfiles;
+        public BiomeConfigSO[] BiomeConfigs;
+        public MissionSO[] DailyMissions;
+
         public GameState State { get; private set; } = GameState.Title;
-        public float WorldSpeed { get; private set; } = 12f;
+        public bool IsDailyChallengeRun { get; private set; }
+        public float WorldSpeed { get; private set; } = 15f;
         public float Distance { get; private set; }
         public float Score { get; private set; }
         public int RunAmber { get; private set; }
+        public int RunEggs { get; private set; }
         public int SmashedCount { get; private set; }
         public int Combo { get; private set; }
-        public float ShockwaveTension { get; private set; } // 0 = safe, 1 = engulfed!
+        public float ShockwaveTension { get; private set; }
         public string LastGameOverReason { get; private set; } = "";
         public bool LastRunWasRecord { get; private set; }
+        public bool ReviveUsedThisRun { get; private set; }
+        public bool DoubleAmberClaimed { get; private set; }
 
         private float _comboTimer;
         private float _hitstopTimer;
@@ -39,11 +48,7 @@ namespace DinoDash
 
         private void Awake()
         {
-            if (Instance != null && Instance != this)
-            {
-                Destroy(gameObject);
-                return;
-            }
+            if (Instance != null && Instance != this) { Destroy(gameObject); return; }
             Instance = this;
         }
 
@@ -52,7 +57,6 @@ namespace DinoDash
             if (Player != null) Player.Initialize(this);
             if (World != null) World.Initialize(this);
             if (UI != null) UI.Initialize(this);
-
             EnterTitle();
         }
 
@@ -63,20 +67,35 @@ namespace DinoDash
             DinoAudioManager.Instance?.SetPausedDuck(false);
             DinoAudioManager.Instance?.SetTensionPitch(0f);
 
+            // Ensure selected dino is an unlocked one when returning to menu
+            if (!DinoSaveSystem.IsDinoUnlocked(Player.SelectedDinoIndex))
+                Player.SelectDino(DinoSaveSystem.SelectedDino);
+
             Distance = 0f;
             Score = 0f;
             RunAmber = 0;
+            RunEggs = 0;
             SmashedCount = 0;
             Combo = 0;
             ShockwaveTension = 0f;
 
             Player?.ResetForRun(false);
-            World?.ResetWorld();
+            World?.ResetWorld(false);
             UI?.ShowTitle();
         }
 
-        public void StartRun()
+        public void StartRun(bool dailyChallenge = false)
         {
+            if (!DinoSaveSystem.IsDinoUnlocked(Player.SelectedDinoIndex))
+            {
+                if (!DinoSaveSystem.TryUnlockDino(Player.SelectedDinoIndex))
+                {
+                    UI?.ShowToast("Âmbar ou DNA insuficiente para desbloquear!");
+                    return;
+                }
+            }
+
+            IsDailyChallengeRun = dailyChallenge;
             Time.timeScale = 1f;
             State = GameState.Playing;
             DinoAudioManager.Instance?.PlayUiClick();
@@ -85,16 +104,44 @@ namespace DinoDash
             Distance = 0f;
             Score = 0f;
             RunAmber = 0;
+            RunEggs = 0;
             SmashedCount = 0;
             Combo = 0;
             _comboTimer = 0f;
             ShockwaveTension = 0.08f;
             LastRunWasRecord = false;
-            WorldSpeed = 12.2f * (Player != null ? Player.ActiveSpec.SpeedMult : 1f);
+            ReviveUsedThisRun = false;
+            DoubleAmberClaimed = false;
+            WorldSpeed = 15.5f * (Player != null ? Player.ActiveSpec.SpeedMult : 1f);
 
             Player?.ResetForRun(true);
-            World?.ResetWorld();
+            World?.ResetWorld(dailyChallenge);
             UI?.ShowPlaying();
+            if (dailyChallenge)
+                SpawnCallout(new Vector3(0f, 2.5f, 4f), $"DESAFIO DIÁRIO #{DinoSaveSystem.TodaySeed}", DinoPalette.AmberGold);
+        }
+
+        public void TryRevive()
+        {
+            if (State != GameState.Ended || ReviveUsedThisRun) return;
+            ReviveUsedThisRun = true;
+            State = GameState.Playing;
+            Time.timeScale = 1f;
+            ShockwaveTension = 0.05f;
+            Player?.ReviveWithShield();
+            DinoAudioManager.Instance?.PlayPowerup();
+            UI?.ShowPlaying();
+            SpawnCallout(new Vector3(0f, 2.4f, 2f), "RESSURREIÇÃO!", DinoPalette.ShieldCyan);
+        }
+
+        public void ClaimDoubleAmber()
+        {
+            if (DoubleAmberClaimed || RunAmber <= 0) return;
+            DoubleAmberClaimed = true;
+            DinoSaveSystem.TotalAmber += RunAmber;
+            RunAmber *= 2;
+            DinoAudioManager.Instance?.PlayEgg();
+            UI?.ShowGameOver();
         }
 
         public void TogglePause()
@@ -124,6 +171,42 @@ namespace DinoDash
             UI?.RefreshTitleStats();
         }
 
+        public void TryUnlockSelectedDino()
+        {
+            int idx = Player.SelectedDinoIndex;
+            if (DinoSaveSystem.TryUnlockDino(idx))
+            {
+                DinoSaveSystem.SelectedDino = idx;
+                DinoAudioManager.Instance?.PlayEgg();
+                UI?.ShowToast($"{Player.ActiveSpec.Name.ToUpper()} DESBLOQUEADO!");
+            }
+            else
+            {
+                UI?.ShowToast("Colete mais Âmbar ou choque Ovos para DNA!");
+            }
+            UI?.RefreshTitleStats();
+        }
+
+        public void TryUpgradeSelectedDino(int statIdx)
+        {
+            int idx = Player.SelectedDinoIndex;
+            if (!DinoSaveSystem.IsDinoUnlocked(idx))
+            {
+                UI?.ShowToast("Desbloqueie o dinossauro primeiro!");
+                return;
+            }
+            if (DinoSaveSystem.TryUpgradeStat(idx, statIdx))
+            {
+                DinoAudioManager.Instance?.PlayPowerup();
+                UI?.ShowToast("ATRIBUTO EVOLUÍDO!");
+            }
+            else
+            {
+                UI?.ShowToast("Âmbar insuficiente ou nível máximo!");
+            }
+            UI?.RefreshTitleStats();
+        }
+
         public void CycleSkin()
         {
             DinoAudioManager.Instance?.PlayUiClick();
@@ -133,7 +216,6 @@ namespace DinoDash
 
         private void Update()
         {
-            // Handle brief tactile hitstop on heavy rock smash
             if (_hitstopTimer > 0f)
             {
                 _hitstopTimer -= Time.unscaledDeltaTime;
@@ -142,13 +224,12 @@ namespace DinoDash
                 return;
             }
 
-            // Desktop keyboard shortcuts for instant Start / Retry / Resume
             var kb = Keyboard.current;
             if (kb != null)
             {
                 if ((State == GameState.Title || State == GameState.Ended) && (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame))
                 {
-                    StartRun();
+                    StartRun(false);
                     return;
                 }
                 if (State == GameState.Paused && (kb.escapeKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame))
@@ -163,15 +244,15 @@ namespace DinoDash
 
             if (State == GameState.Title)
             {
-                World?.TickWorld(dt, 2.2f, false);
+                World?.TickWorld(dt, 3.5f, false);
                 return;
             }
 
             if (State != GameState.Playing) return;
 
             var spec = Player.ActiveSpec;
-            float baseSpeed = Mathf.Min(23.5f, (12.2f + Distance * 0.0065f) * spec.SpeedMult);
-            float boost = Player.FrenzyTimer > 0f ? 1.38f : Player.DashTimer > 0f ? 1.52f : 1.0f;
+            float baseSpeed = Mathf.Min(30f, (15.5f + Distance * 0.008f) * spec.SpeedMult);
+            float boost = Player.FrenzyTimer > 0f ? 1.38f : Player.DashTimer > 0f ? 1.50f : 1.0f;
             WorldSpeed = Mathf.Lerp(WorldSpeed, baseSpeed * boost, dt * 4.5f);
 
             float deltaMeters = WorldSpeed * dt * 1.15f;
@@ -179,8 +260,7 @@ namespace DinoDash
             float mult = Mathf.Max(1, Mathf.Min(8, 1 + Combo / 3));
             Score += deltaMeters * (Player.FrenzyTimer > 0f ? 4f : 2f) * (1f + (mult - 1) * 0.25f);
 
-            // Shockwave tension slowly relaxes when running cleanly
-            ShockwaveTension = Mathf.Max(0.05f, ShockwaveTension - dt * 0.035f);
+            ShockwaveTension = Mathf.Max(0.05f, ShockwaveTension - dt * 0.032f);
             DinoAudioManager.Instance?.SetTensionPitch(ShockwaveTension);
 
             if (_comboTimer > 0f)
@@ -195,38 +275,32 @@ namespace DinoDash
 
         private void UpdateCameraRig(float dt)
         {
-            if (CameraFollowTarget == null || GameplayCamera == null) return;
+            if (CameraFollowTarget == null || GameplayCamera == null || CameraFollow == null) return;
 
             if (State == GameState.Title)
             {
                 _titleOrbitTime += dt;
-                // Scenic live 2.5D Hangar framing: hero stands fully visible in center-left showcase space above bottom dock
-                float driftX = Mathf.Sin(_titleOrbitTime * 0.45f) * 0.35f;
-                float driftY = Mathf.Cos(_titleOrbitTime * 0.35f) * 0.10f;
-                CameraFollowTarget.position = Vector3.Lerp(CameraFollowTarget.position, new Vector3(0.45f + driftX, 0.72f + driftY, 0f), dt * 4f);
-                GameplayCamera.Lens.FieldOfView = Mathf.Lerp(GameplayCamera.Lens.FieldOfView, 40f, dt * 4f);
+                // Hangar front-3/4 hero framing: shows the selected dinosaur's face & sculpted details!
+                CameraFollowTarget.position = Vector3.Lerp(CameraFollowTarget.position, new Vector3(0f, 1.05f, 0.4f), dt * 5f);
+                CameraFollow.FollowOffset = Vector3.Lerp(CameraFollow.FollowOffset, new Vector3(1.6f + Mathf.Sin(_titleOrbitTime * 0.5f) * 0.5f, 2.25f, -5.6f), dt * 4f);
+                GameplayCamera.Lens.FieldOfView = Mathf.Lerp(GameplayCamera.Lens.FieldOfView, 44f, dt * 4f);
                 GameplayCamera.Lens.Dutch = Mathf.Lerp(GameplayCamera.Lens.Dutch, 0f, dt * 6f);
             }
             else if (State == GameState.Playing && Player != null)
             {
-                // Look-ahead right along the 2.5D track + smooth vertical tracking on High Road platforms
-                float targetY = 1.95f + Mathf.Clamp(Player.VerticalY * 0.55f, 0f, 2.4f);
-                float targetX = 3.85f + (Player.IsSmashing ? 1.1f : 0f);
-                CameraFollowTarget.position = Vector3.Lerp(CameraFollowTarget.position, new Vector3(targetX, targetY, 0f), dt * 6.5f);
+                // True Subway Surfers Behind-the-Dino 3-Lane Camera looking forward along +Z!
+                float px = Player.transform.position.x;
+                float py = Player.transform.position.y;
+                CameraFollowTarget.position = Vector3.Lerp(CameraFollowTarget.position, new Vector3(px * 0.52f, 1.55f + py * 0.48f, 10.5f), dt * 8f);
+                CameraFollow.FollowOffset = Vector3.Lerp(CameraFollow.FollowOffset, new Vector3(px * 0.25f, 3.65f + py * 0.35f, -17.8f), dt * 6f);
 
-                float targetFov = 48f + Mathf.Clamp((WorldSpeed - 12f) * 0.55f, 0f, 7f) + (Player.VerticalY > 1.8f ? 3.5f : 0f);
+                float targetFov = 54f + Mathf.Clamp((WorldSpeed - 15.5f) * 0.55f, 0f, 9f) + (Player.IsSmashing ? 5f : 0f);
                 GameplayCamera.Lens.FieldOfView = Mathf.Lerp(GameplayCamera.Lens.FieldOfView, targetFov, dt * 4f);
-
-                float targetDutch = Player.IsSmashing ? -2.4f : 0f;
-                GameplayCamera.Lens.Dutch = Mathf.Lerp(GameplayCamera.Lens.Dutch, targetDutch, dt * 8f);
+                GameplayCamera.Lens.Dutch = Mathf.Lerp(GameplayCamera.Lens.Dutch, px * -0.55f, dt * 6f);
             }
         }
 
-        public void TriggerShake(float force = 0.28f)
-        {
-            if (ImpulseSource != null)
-                ImpulseSource.GenerateImpulse(force);
-        }
+        public void TriggerShake(float force = 0.28f) => ImpulseSource?.GenerateImpulse(force);
 
         private void TriggerHitstop(float seconds)
         {
@@ -235,14 +309,11 @@ namespace DinoDash
             Time.timeScale = 0.05f;
         }
 
-        public void SpawnCallout(Vector3 worldPos, string text, Color color)
-        {
-            UI?.SpawnFloatingCallout(worldPos, text, color);
-        }
+        public void SpawnCallout(Vector3 worldPos, string text, Color color) => UI?.SpawnFloatingCallout(worldPos, text, color);
 
         public void OnDashActivated()
         {
-            ShockwaveTension = Mathf.Max(0f, ShockwaveTension - 0.35f);
+            ShockwaveTension = Mathf.Max(0f, ShockwaveTension - 0.40f);
             TriggerShake(0.32f);
             SpawnCallout(Player.transform.position + Vector3.up * 2.2f, "INVESTIDA!", DinoPalette.AmberGold);
         }
@@ -256,10 +327,10 @@ namespace DinoDash
         public void OnPlayerTripped(Vector3 pos)
         {
             Combo = 0;
-            ShockwaveTension = Mathf.Min(1f, ShockwaveTension + 0.44f);
-            WorldSpeed = Mathf.Max(9.5f, WorldSpeed * 0.72f);
-            TriggerShake(0.28f);
-            SpawnCallout(pos + Vector3.up * 1.4f, "TROPEÇO! A ONDA AVANÇA!", DinoPalette.AccentOrange);
+            ShockwaveTension = Mathf.Min(1f, ShockwaveTension + 0.46f);
+            WorldSpeed = Mathf.Max(11.5f, WorldSpeed * 0.74f);
+            TriggerShake(0.30f);
+            SpawnCallout(pos + Vector3.up * 1.5f, "TROPEÇO! APEX ALPHA SE APROXIMA!", DinoPalette.AccentOrange);
         }
 
         public void OnObstacleSmashed(Vector3 pos, bool fromSlamBounce)
@@ -267,7 +338,7 @@ namespace DinoDash
             int bonus = Player.ActiveSpec.SmashBonus + (fromSlamBounce ? 40 : 0);
             Score += bonus;
             SmashedCount++;
-            ShockwaveTension = Mathf.Max(0f, ShockwaveTension - 0.12f);
+            ShockwaveTension = Mathf.Max(0f, ShockwaveTension - 0.14f);
             Player.AddFury(fromSlamBounce ? 22f : 8f);
             Player.EmitBurst(DinoPalette.AmberGold, 18);
             DinoAudioManager.Instance?.PlaySmash();
@@ -293,24 +364,27 @@ namespace DinoDash
             {
                 Combo = Mathf.Min(24, Combo + 1);
                 _comboTimer = 2.6f;
-                RunAmber += 1;
+                int gain = Mathf.RoundToInt(1f * Player.CollectUpgradeMult);
+                RunAmber += gain;
                 Score += 20 + Combo * 4;
                 Player.AddFury(8f);
                 Player.EmitBurst(DinoPalette.AmberGold, 7);
                 DinoAudioManager.Instance?.PlayAmber(Combo);
                 if (Combo >= 5 && Combo % 5 == 0)
-                    SpawnCallout(pos + Vector3.up * 0.9f, $"COMBO x{Combo}!", DinoPalette.AmberGold);
+                    SpawnCallout(pos + Vector3.up * 1.0f, $"COMBO x{Combo}!", DinoPalette.AmberGold);
             }
             else if (kind == CollectibleKind.RareEgg)
             {
                 Combo = Mathf.Min(24, Combo + 2);
                 _comboTimer = 3.0f;
                 RunAmber += 5;
+                RunEggs += 1;
+                DinoSaveSystem.EggsInIncubator++;
                 Score += 150;
                 Player.AddFury(25f);
                 Player.EmitBurst(DinoPalette.AmberBright, 16);
                 DinoAudioManager.Instance?.PlayEgg();
-                SpawnCallout(pos + Vector3.up * 1.1f, "OVO RARO +150!", DinoPalette.AmberBright);
+                SpawnCallout(pos + Vector3.up * 1.2f, "OVO RARO -> INCUBADORA!", DinoPalette.AmberBright);
             }
             else if (kind == CollectibleKind.PowerMagnet)
             {
@@ -332,7 +406,7 @@ namespace DinoDash
         public void OnBiomeChanged(int newBiomeIdx)
         {
             DinoAudioManager.Instance?.PlayBiome();
-            SpawnCallout(new Vector3(0f, 3.6f, 0f), DinoPalette.Biomes[newBiomeIdx].Name, DinoPalette.AmberBright);
+            SpawnCallout(new Vector3(0f, 3.0f, 6f), DinoPalette.Biomes[newBiomeIdx].Name, DinoPalette.AmberBright);
             if (Player != null && Player.ActiveSpec.RegenShieldOnBiome && !Player.HasShield)
                 Player.GrantShield(true);
         }
@@ -341,13 +415,14 @@ namespace DinoDash
         {
             int bonus = boss == BossKind.Quetzalcoatlus ? 650 : boss == BossKind.ColossoEruption ? 800 : 500;
             Score += bonus;
+            DinoSaveSystem.TotalFossils += 1;
             Player?.AddFury(50f);
             ShockwaveTension = 0.05f;
             DinoAudioManager.Instance?.PlayBiome();
             string msg = boss == BossKind.Quetzalcoatlus ? $"QUETZALCOATLUS DERROTADO! +{bonus}"
                 : boss == BossKind.ColossoEruption ? $"ERUPÇÃO SUPERADA! +{bonus}"
                 : $"APEX ALPHA DERROTADO! +{bonus}";
-            SpawnCallout(new Vector3(0f, 3.5f, 0f), msg, DinoPalette.AmberGold);
+            SpawnCallout(new Vector3(0f, 3.0f, 6f), msg, DinoPalette.AmberGold);
         }
 
         public void TriggerGameOver(ObstacleKind hitKind)
@@ -361,7 +436,7 @@ namespace DinoDash
 
             LastGameOverReason = hitKind switch
             {
-                ObstacleKind.Log => "Tropeçou no tronco e a onda de choque alcançou você!",
+                ObstacleKind.Log => "Tropeçou no tronco e o Apex Alpha alcançou você!",
                 ObstacleKind.Boulder => "Colidiu com uma rocha jurássica!",
                 ObstacleKind.RockPillar => "Bateu no pilar de rocha!",
                 ObstacleKind.Pterodactyl => "Interceptado por um predador aéreo!",
@@ -375,7 +450,15 @@ namespace DinoDash
             LastRunWasRecord = finalScore > DinoSaveSystem.BestScore;
             if (LastRunWasRecord) DinoSaveSystem.BestScore = finalScore;
             if (finalDist > DinoSaveSystem.BestDistance) DinoSaveSystem.BestDistance = finalDist;
+            if (IsDailyChallengeRun && finalScore > DinoSaveSystem.DailyBestScore)
+                DinoSaveSystem.DailyBestScore = finalScore;
+
             DinoSaveSystem.TotalAmber += RunAmber;
+
+            // Update Daily Missions progress (0=500m dist, 1=40 ambers, 2=5 smashes)
+            DinoSaveSystem.AddMissionProgress(0, finalDist);
+            DinoSaveSystem.AddMissionProgress(1, RunAmber);
+            DinoSaveSystem.AddMissionProgress(2, SmashedCount);
 
             UI?.ShowGameOver();
         }
