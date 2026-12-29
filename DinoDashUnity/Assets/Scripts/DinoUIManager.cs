@@ -20,6 +20,25 @@ namespace DinoDash
         private DinoGameManager _gm;
         private Sprite _roundedSprite;
 
+        // Nano Banana 3 Artwork Sprites (loaded from Resources/UI/*.png)
+        private Sprite _sprStonePlaque;
+        private Sprite _sprGoldCta;
+        private Sprite _sprJumpWood;
+        private Sprite _sprSlideStone;
+        private Sprite _sprPauseStone;
+        private Sprite _sprWoodCard;
+        private Sprite _sprFrameLegendary;
+        private Sprite _sprFrameRare;
+        private Sprite _sprFrameCommon;
+        private Sprite _sprIconCoin;
+        private Sprite _sprIconAmber;
+        private Sprite _sprIconEgg;
+        private Sprite _sprIconMeteor;
+        private Sprite _sprIconLeaf;
+        private Sprite _sprIconMagnet;
+        private Sprite _sprIconTrophy;
+        private readonly Sprite[] _sprDinoPortraits = new Sprite[5];
+
         // Dynamic Android SafeArea container
         private RectTransform _safeAreaRoot;
         private Rect _lastSafeArea;
@@ -145,8 +164,47 @@ namespace DinoDash
                 Screen.orientation = ScreenOrientation.Portrait;
             }
             if (_roundedSprite == null) _roundedSprite = GenerateRoundedSprite(64, 18);
+            LoadUiAssets();
             BuildUiHierarchy();
             RefreshTitleStats();
+        }
+
+        private static Sprite LoadUiSprite(string name, Vector4 border = default)
+        {
+            var tex = Resources.Load<Texture2D>($"UI/{name}");
+            if (tex != null)
+            {
+                return Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, border);
+            }
+            return Resources.Load<Sprite>($"UI/{name}");
+        }
+
+        private void LoadUiAssets()
+        {
+            _sprStonePlaque = LoadUiSprite("panel_stone_plaque", new Vector4(68f, 44f, 68f, 44f));
+            _sprGoldCta = LoadUiSprite("btn_gold_cta", new Vector4(64f, 40f, 64f, 40f));
+            _sprJumpWood = LoadUiSprite("btn_jump_wood");
+            _sprSlideStone = LoadUiSprite("btn_slide_stone");
+            _sprPauseStone = LoadUiSprite("btn_pause_stone");
+            _sprWoodCard = LoadUiSprite("panel_wood_card", new Vector4(60f, 54f, 60f, 54f));
+            _sprFrameLegendary = LoadUiSprite("frame_legendary", new Vector4(64f, 64f, 64f, 64f));
+            _sprFrameRare = LoadUiSprite("frame_rare", new Vector4(64f, 64f, 64f, 64f));
+            _sprFrameCommon = LoadUiSprite("frame_common", new Vector4(64f, 64f, 64f, 64f));
+
+            _sprIconCoin = LoadUiSprite("icon_coin");
+            _sprIconAmber = LoadUiSprite("icon_amber");
+            _sprIconEgg = LoadUiSprite("icon_egg");
+            _sprIconMeteor = LoadUiSprite("icon_meteor");
+            _sprIconLeaf = LoadUiSprite("icon_leaf");
+            _sprIconMagnet = LoadUiSprite("icon_magnet");
+            _sprIconTrophy = LoadUiSprite("icon_trophy");
+
+            // Order matches DinoId: 0=Rex, 1=Veloci, 2=Trike, 3=Ankylo, 4=Ptero
+            _sprDinoPortraits[0] = LoadUiSprite("portrait_rex");
+            _sprDinoPortraits[1] = LoadUiSprite("portrait_veloci");
+            _sprDinoPortraits[2] = LoadUiSprite("portrait_trike");
+            _sprDinoPortraits[3] = LoadUiSprite("portrait_ankylo");
+            _sprDinoPortraits[4] = LoadUiSprite("portrait_ptero");
         }
 
         private static Sprite GenerateRoundedSprite(int size, int radius)
@@ -261,24 +319,26 @@ namespace DinoDash
         {
             _titlePanel = MakeRect("TitlePanel", root, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).gameObject;
 
-            // --- TOP CURRENCY BAR (Record + Amber + DNA) ---
-            var topBar = MakeRect("TopCurrencyBar", _titlePanel.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(28f, -118f), new Vector2(-28f, -20f));
+            // --- TOP CURRENCY BAR (Record + Amber with Nano Banana 3 Stone Plaques & Icons) ---
+            var topBar = MakeRect("TopCurrencyBar", _titlePanel.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(24f, -124f), new Vector2(-24f, -16f));
 
-            var recPill = MakeStyledPanel("RecordPill", topBar, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(410f, 76f), DinoPalette.UiStoneDark, DinoPalette.UiBronzeBorder, 3f);
+            var recPill = MakeSpritePanel("RecordPill", topBar, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(430f, 92f), _sprStonePlaque, DinoPalette.UiStoneDark, true);
             recPill.pivot = new Vector2(0f, 0.5f);
             recPill.anchoredPosition = new Vector2(0f, 0f);
-            _menuBestText = MakeText("BestScore", recPill, "★ RECORDE: 0", 24, DinoPalette.UiTextLight, Vector2.zero, new Vector2(380f, 56f), FontStyles.Bold);
-            AddTextOutline(_menuBestText, DinoPalette.UiOutlineDark, 2f);
+            MakeIcon("RecIcon", recPill, _sprIconTrophy, new Vector2(-150f, 2f), new Vector2(64f, 64f));
+            _menuBestText = MakeText("BestScore", recPill, "0", 30, DinoPalette.UiTextLight, new Vector2(34f, 0f), new Vector2(290f, 56f), FontStyles.Bold, TextAlignmentOptions.Left);
+            AddTextOutline(_menuBestText, DinoPalette.UiOutlineDark, 2.2f);
 
-            var ambPill = MakeStyledPanel("AmberPill", topBar, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(410f, 76f), DinoPalette.UiStoneDark, DinoPalette.UiBronzeBorder, 3f);
+            var ambPill = MakeSpritePanel("AmberPill", topBar, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(430f, 92f), _sprStonePlaque, DinoPalette.UiStoneDark, true);
             ambPill.pivot = new Vector2(1f, 0.5f);
             ambPill.anchoredPosition = new Vector2(0f, 0f);
-            _menuAmberText = MakeText("TotalAmber", ambPill, "◆ 150 ÂMBAR", 26, DinoPalette.AmberGold, Vector2.zero, new Vector2(380f, 56f), FontStyles.Bold);
-            AddTextOutline(_menuAmberText, DinoPalette.UiOutlineDark, 2f);
+            MakeIcon("AmbIcon", ambPill, _sprIconAmber, new Vector2(-150f, 2f), new Vector2(64f, 64f));
+            _menuAmberText = MakeText("TotalAmber", ambPill, "150", 30, DinoPalette.AmberGold, new Vector2(34f, 0f), new Vector2(290f, 56f), FontStyles.Bold, TextAlignmentOptions.Left);
+            AddTextOutline(_menuAmberText, DinoPalette.UiOutlineDark, 2.2f);
 
             // --- HERO TITLE LOGO (Upper Third, leaves center 3D T-Rex completely clear) ---
-            var logoBox = MakeRect("HeroLogo", _titlePanel.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-460f, -320f), new Vector2(460f, -126f));
-            var titleTxt = MakeText("GameTitle", logoBox, "DINO DASH", 92, DinoPalette.UiCtaAmberGlow, new Vector2(0f, 28f), new Vector2(880f, 108f), FontStyles.Bold);
+            var logoBox = MakeRect("HeroLogo", _titlePanel.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-460f, -330f), new Vector2(460f, -130f));
+            var titleTxt = MakeText("GameTitle", logoBox, "DINO DASH", 94, DinoPalette.UiCtaAmberGlow, new Vector2(0f, 30f), new Vector2(880f, 108f), FontStyles.Bold);
             AddTextOutline(titleTxt, DinoPalette.UiOutlineDark, 4f);
 
             var ribbon = MakeStyledPanel("SubtitleRibbon", logoBox, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(540f, 52f), DinoPalette.UiBannerRed, DinoPalette.UiBronzeBorder, 2.5f);
@@ -286,47 +346,51 @@ namespace DinoDash
             var subTxt = MakeText("Subtitle", ribbon, "FUGA DO METEORO", 26, DinoPalette.UiTextLight, Vector2.zero, new Vector2(510f, 42f), FontStyles.Bold);
             AddTextOutline(subTxt, DinoPalette.UiOutlineDark, 2f);
 
-            _menuDnaText = MakeText("TotalDna", logoBox, "DNA: 0  •  FÓSSEIS: 0", 20, DinoPalette.ShieldCyan, new Vector2(0f, -92f), new Vector2(600f, 34f), FontStyles.Bold);
+            _menuDnaText = MakeText("TotalDna", logoBox, "DNA: 0  •  FÓSSEIS: 0", 20, DinoPalette.ShieldCyan, new Vector2(0f, -94f), new Vector2(640f, 34f), FontStyles.Bold);
             AddTextOutline(_menuDnaText, DinoPalette.UiOutlineDark, 1.5f);
 
             // --- NAVIGATION BAR ABOVE DOCK (01 LOJA | 02 CONQUISTAS | 03 COLEÇÃO) ---
-            var navRow = MakeRect("HubNavRow", _titlePanel.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-506f, 606f), new Vector2(506f, 678f));
-            MakeStyledButton("BtnOpenShop", navRow, "LOJA", DinoPalette.UiCtaAmber, DinoPalette.UiAmberBorder, DinoPalette.UiTextDark, new Vector2(-336f, 0f), new Vector2(322f, 68f), 26, () => OpenShop(true));
-            MakeStyledButton("BtnOpenAch", navRow, "CONQUISTAS", DinoPalette.UiWoodDark, DinoPalette.UiBronzeBorder, DinoPalette.AmberBright, new Vector2(0f, 0f), new Vector2(322f, 68f), 24, () => OpenAchievements(true));
-            MakeStyledButton("BtnOpenCol", navRow, "COLEÇÃO", DinoPalette.UiWoodDark, DinoPalette.UiBronzeBorder, DinoPalette.AmberBright, new Vector2(336f, 0f), new Vector2(322f, 68f), 26, () => OpenCollection(true));
+            var navRow = MakeRect("HubNavRow", _titlePanel.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-506f, 610f), new Vector2(506f, 692f));
+            var shopNav = MakeSpriteButton("BtnOpenShop", navRow, "LOJA", _sprGoldCta, DinoPalette.UiCtaAmber, DinoPalette.UiTextLight, new Vector2(-336f, 0f), new Vector2(322f, 78f), 26, () => OpenShop(true));
+            MakeIcon("ShopIco", shopNav.transform, _sprIconCoin, new Vector2(-110f, 0f), new Vector2(46f, 46f));
+            var achNav = MakeSpriteButton("BtnOpenAch", navRow, "CONQUISTAS", _sprWoodCard, DinoPalette.UiWoodDark, DinoPalette.AmberBright, new Vector2(0f, 0f), new Vector2(322f, 78f), 22, () => OpenAchievements(true));
+            MakeIcon("AchIco", achNav.transform, _sprIconTrophy, new Vector2(-120f, 0f), new Vector2(44f, 44f));
+            var colNav = MakeSpriteButton("BtnOpenCol", navRow, "COLEÇÃO", _sprWoodCard, DinoPalette.UiWoodDark, DinoPalette.AmberBright, new Vector2(336f, 0f), new Vector2(322f, 78f), 24, () => OpenCollection(true));
+            MakeIcon("ColIco", colNav.transform, _sprIconEgg, new Vector2(-114f, 0f), new Vector2(44f, 44f));
 
-            // --- BOTTOM SHEET HANGAR DOCK (One-Hand Thumb Zone) ---
-            // Anchored cleanly to bottom of SafeAreaRoot so tall 20:9 Android screens expand the 3D stage gracefully
-            var dock = MakeStyledPanel("BottomHangarDock", _titlePanel.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(1012f, 570f), DinoPalette.UiStoneDark, DinoPalette.UiBronzeBorder, 4f);
+            // --- BOTTOM SHEET HANGAR DOCK (Carved Dark Wood Panel) ---
+            var dock = MakeSpritePanel("BottomHangarDock", _titlePanel.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(1024f, 586f), _sprWoodCard, DinoPalette.UiWoodDark, true);
             dock.pivot = new Vector2(0.5f, 0f);
-            dock.anchoredPosition = new Vector2(0f, 22f);
+            dock.anchoredPosition = new Vector2(0f, 16f);
 
             // Metagame Quick Strip (Missões | Incubadora | Desafio Diário)
-            var metaRow = MakeRect("MetaRow", dock, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-480f, -84f), new Vector2(480f, -18f));
-            MakeStyledButton("BtnMissions", metaRow, "MISSÕES", DinoPalette.UiStoneLight, DinoPalette.UiBronzeBorder, DinoPalette.AmberBright, new Vector2(-322f, 0f), new Vector2(304f, 60f), 21, () => OpenMissions(true));
-            var incBtn = MakeStyledButton("BtnIncubator", metaRow, "INCUBADORA (1)", DinoPalette.UiStoneLight, DinoPalette.UiEmeraldBorder, DinoPalette.EmeraldRex, new Vector2(0f, 0f), new Vector2(304f, 60f), 20, () => OpenIncubator(true));
+            var metaRow = MakeRect("MetaRow", dock, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-470f, -94f), new Vector2(470f, -26f));
+            MakeSpriteButton("BtnMissions", metaRow, "MISSÕES", _sprStonePlaque, DinoPalette.UiStoneLight, DinoPalette.AmberBright, new Vector2(-316f, 0f), new Vector2(298f, 64f), 21, () => OpenMissions(true));
+            var incBtn = MakeSpriteButton("BtnIncubator", metaRow, "INCUBADORA (1)", _sprStonePlaque, DinoPalette.UiStoneLight, DinoPalette.EmeraldRex, new Vector2(0f, 0f), new Vector2(298f, 64f), 19, () => OpenIncubator(true));
             _menuEggsBadge = incBtn.GetComponentInChildren<TMP_Text>();
-            MakeStyledButton("BtnDaily", metaRow, "DESAFIO DIÁRIO", DinoPalette.AccentOrange, DinoPalette.UiOutlineDark, DinoPalette.UiTextDark, new Vector2(322f, 0f), new Vector2(304f, 60f), 21, () => _gm.StartRun(true));
+            MakeSpriteButton("BtnDaily", metaRow, "DESAFIO DIÁRIO", _sprGoldCta, DinoPalette.AccentOrange, DinoPalette.UiTextLight, new Vector2(316f, 0f), new Vector2(298f, 64f), 20, () => _gm.StartRun(true));
 
-            // 5 Dino Character Portrait Cards Row
+            // 5 Dino Character Portrait Cards Row (Real Dino Art + Rarity Frames!)
             for (int i = 0; i < DinoPalette.Dinos.Length; i++)
             {
                 int idx = i;
                 var spec = DinoPalette.Dinos[i];
-                float xPos = (i - 2) * 192f;
-                var cardRt = MakeStyledPanel($"DinoCard_{spec.Name}", dock, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(180f, 146f), DinoPalette.UiCard, DinoPalette.UiBronzeBorder, 3f);
+                float xPos = (i - 2) * 188f;
+                var cardRt = MakeSpritePanel($"DinoCard_{spec.Name}", dock, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(178f, 178f), _sprFrameRare, DinoPalette.UiCard, true);
                 cardRt.pivot = new Vector2(0.5f, 1f);
-                cardRt.anchoredPosition = new Vector2(xPos, -100f);
+                cardRt.anchoredPosition = new Vector2(xPos, -102f);
                 _dinoCardBgs[i] = cardRt.GetComponent<Image>();
-                _dinoCardBorders[i] = cardRt.GetComponent<Outline>();
+
+                // Official Dino Portrait inside the frame
+                MakeIcon("Portrait", cardRt, _sprDinoPortraits[i], new Vector2(0f, 6f), new Vector2(132f, 132f));
 
                 var btn = cardRt.gameObject.AddComponent<Button>();
                 btn.onClick.AddListener(() => _gm.SelectDino(idx));
 
-                var nameTxt = MakeText("Name", cardRt, spec.Name.ToUpper(), 24, spec.PrimaryColor, new Vector2(0f, 40f), new Vector2(168f, 34f), FontStyles.Bold);
+                var nameTxt = MakeText("Name", cardRt, spec.Name.ToUpper(), 20, DinoPalette.UiTextLight, new Vector2(0f, -52f), new Vector2(160f, 28f), FontStyles.Bold);
                 AddTextOutline(nameTxt, DinoPalette.UiOutlineDark, 2f);
-                MakeText("Role", cardRt, spec.Role, 13, DinoPalette.UiTextMuted, new Vector2(0f, 6f), new Vector2(168f, 22f), FontStyles.Bold);
-                _dinoCostLabels[i] = MakeText("Cost", cardRt, "LIVRE", 15, DinoPalette.AmberGold, new Vector2(0f, -38f), new Vector2(168f, 40f), FontStyles.Bold);
+                _dinoCostLabels[i] = MakeText("Cost", cardRt, "LIVRE", 14, DinoPalette.AmberGold, new Vector2(0f, -74f), new Vector2(162f, 24f), FontStyles.Bold);
+                AddTextOutline(_dinoCostLabels[i], DinoPalette.UiOutlineDark, 1.5f);
             }
 
             // Upgrades Row (Fúria | Agilidade | Coleta)
@@ -334,26 +398,26 @@ namespace DinoDash
             for (int s = 0; s < 3; s++)
             {
                 int statIdx = s;
-                float xPos = (s - 1) * 322f;
-                var uBtn = MakeStyledButton($"Upg_{s}", dock, $"{statNames[s]} Nv1 (80 ◆)", DinoPalette.UiEmerald, DinoPalette.UiEmeraldBorder, DinoPalette.UiTextLight, new Vector2(xPos, -16f), new Vector2(304f, 68f), 19, () => _gm.TryUpgradeSelectedDino(statIdx));
+                float xPos = (s - 1) * 314f;
+                var uBtn = MakeStyledButton($"Upg_{s}", dock, $"{statNames[s]} Nv1 (80 ◆)", DinoPalette.UiEmerald, DinoPalette.UiEmeraldBorder, DinoPalette.UiTextLight, new Vector2(xPos, -24f), new Vector2(298f, 64f), 19, () => _gm.TryUpgradeSelectedDino(statIdx));
                 _upgradeLabels[s] = uBtn.GetComponentInChildren<TMP_Text>();
                 AddTextOutline(_upgradeLabels[s], DinoPalette.UiOutlineDark, 1.5f);
             }
 
-            // Skin Selector Button (compact bar above Play CTA)
-            var skinBtn = MakeStyledButton("SkinBtn", dock, "SKIN: CLÁSSICO", DinoPalette.UiStoneLight, DinoPalette.UiBronzeBorder, DinoPalette.AmberBright, new Vector2(0f, -96f), new Vector2(948f, 60f), 22, () => _gm.CycleSkin());
+            // Skin Selector Button
+            var skinBtn = MakeSpriteButton("SkinBtn", dock, "SKIN: CLÁSSICO", _sprStonePlaque, DinoPalette.UiStoneLight, DinoPalette.AmberBright, new Vector2(0f, -96f), new Vector2(920f, 58f), 21, () => _gm.CycleSkin());
             _skinBtnLabel = skinBtn.GetComponentInChildren<TMP_Text>();
 
-            // Massive Glossy Amber-Gold Primary Play CTA (Bottom Thumb Zone)
-            var playBtn = MakeStyledButton("PlayBtn", dock, "CORRER AGORA", DinoPalette.UiCtaAmber, DinoPalette.UiAmberBorder, DinoPalette.UiTextDark, new Vector2(0f, -196f), new Vector2(948f, 108f), 42, () =>
+            // Massive Glossy Amber-Gold Primary Play CTA (Nano Banana 3 Gold Button!)
+            var playBtn = MakeSpriteButton("PlayBtn", dock, "CORRER AGORA", _sprGoldCta, DinoPalette.UiCtaAmber, DinoPalette.UiTextLight, new Vector2(0f, -196f), new Vector2(920f, 118f), 44, () =>
             {
                 if (DinoSaveSystem.IsDinoUnlocked(_gm.Player.SelectedDinoIndex)) _gm.StartRun(false);
                 else _gm.TryUnlockSelectedDino();
             });
             _playBtnLabel = playBtn.GetComponentInChildren<TMP_Text>();
-            AddTextOutline(_playBtnLabel, DinoPalette.UiCtaAmberGlow, 1.5f);
+            AddTextOutline(_playBtnLabel, DinoPalette.UiOutlineDark, 3f);
 
-            MakeText("ControlsHint", dock, "SWIPE ←/→ PISTAS  •  ↑ PULAR  •  ↓ DESLIZAR  •  BOTÃO FÚRIA", 16, DinoPalette.UiTextMuted, new Vector2(0f, -264f), new Vector2(940f, 28f), FontStyles.Bold);
+            MakeText("ControlsHint", dock, "SWIPE ←/→ PISTAS  •  ↑ PULAR  •  ↓ DESLIZAR  •  BOTÃO FÚRIA", 16, DinoPalette.UiTextMuted, new Vector2(0f, -266f), new Vector2(920f, 26f), FontStyles.Bold);
         }
 
         // =====================================================================
@@ -363,99 +427,104 @@ namespace DinoDash
         {
             _hudPanel = MakeRect("HudPanel", root, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).gameObject;
 
-            // --- TOP-LEFT: Compact Distance/Score, Amber & Emerald Combo Stack ---
-            var scorePill = MakeStyledPanel("ScorePill", _hudPanel.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(276f, 92f), DinoPalette.UiStoneDark, DinoPalette.UiBronzeBorder, 3f);
+            // --- TOP-LEFT: Volcanic Stone Distance/Score, Amber Gem & Emerald Combo (Nano Banana 3 Sprites) ---
+            var scorePill = MakeSpritePanel("ScorePill", _hudPanel.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(292f, 104f), _sprStonePlaque, DinoPalette.UiStoneDark, true);
             scorePill.pivot = new Vector2(0f, 1f);
-            scorePill.anchoredPosition = new Vector2(22f, -20f);
-            _hudScoreText = MakeText("ScoreVal", scorePill, "0", 38, DinoPalette.UiTextLight, new Vector2(12f, 14f), new Vector2(246f, 44f), FontStyles.Bold, TextAlignmentOptions.Left);
+            scorePill.anchoredPosition = new Vector2(18f, -16f);
+            MakeIcon("ScoreIco", scorePill, _sprIconCoin, new Vector2(-96f, 0f), new Vector2(58f, 58f));
+            _hudScoreText = MakeText("ScoreVal", scorePill, "0", 34, DinoPalette.UiTextLight, new Vector2(36f, 16f), new Vector2(188f, 40f), FontStyles.Bold, TextAlignmentOptions.Left);
             AddTextOutline(_hudScoreText, DinoPalette.UiOutlineDark, 2f);
-            _hudDistText = MakeText("DistVal", scorePill, "0 m", 22, DinoPalette.AmberBright, new Vector2(12f, -24f), new Vector2(246f, 30f), FontStyles.Bold, TextAlignmentOptions.Left);
+            _hudDistText = MakeText("DistVal", scorePill, "0 m", 22, DinoPalette.AmberBright, new Vector2(36f, -20f), new Vector2(188f, 30f), FontStyles.Bold, TextAlignmentOptions.Left);
+            AddTextOutline(_hudDistText, DinoPalette.UiOutlineDark, 1.5f);
 
-            var amberPill = MakeStyledPanel("AmberPill", _hudPanel.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(220f, 54f), DinoPalette.UiStoneDark, DinoPalette.UiBronzeBorder, 2.5f);
+            var amberPill = MakeSpritePanel("AmberPill", _hudPanel.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(236f, 70f), _sprStonePlaque, DinoPalette.UiStoneDark, true);
             amberPill.pivot = new Vector2(0f, 1f);
-            amberPill.anchoredPosition = new Vector2(22f, -122f);
-            _hudAmberText = MakeText("AmberVal", amberPill, "◆ 0", 26, DinoPalette.AmberGold, new Vector2(10f, 0f), new Vector2(196f, 42f), FontStyles.Bold, TextAlignmentOptions.Left);
-            AddTextOutline(_hudAmberText, DinoPalette.UiOutlineDark, 1.5f);
+            amberPill.anchoredPosition = new Vector2(18f, -124f);
+            MakeIcon("HudAmbIco", amberPill, _sprIconAmber, new Vector2(-72f, 0f), new Vector2(46f, 46f));
+            _hudAmberText = MakeText("AmberVal", amberPill, "0", 28, DinoPalette.AmberGold, new Vector2(28f, 0f), new Vector2(146f, 42f), FontStyles.Bold, TextAlignmentOptions.Left);
+            AddTextOutline(_hudAmberText, DinoPalette.UiOutlineDark, 2f);
 
-            var comboRt = MakeStyledPanel("ComboChip", _hudPanel.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(176f, 48f), DinoPalette.UiEmerald, DinoPalette.UiEmeraldBorder, 2.5f);
+            var comboRt = MakeStyledPanel("ComboChip", _hudPanel.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(176f, 50f), DinoPalette.UiEmerald, DinoPalette.UiEmeraldBorder, 2.5f);
             comboRt.pivot = new Vector2(0f, 1f);
-            comboRt.anchoredPosition = new Vector2(22f, -186f);
-            _hudComboText = MakeText("ComboTxt", comboRt, "COMBO x2", 22, DinoPalette.UiTextLight, Vector2.zero, new Vector2(164f, 40f), FontStyles.Bold);
-            AddTextOutline(_hudComboText, DinoPalette.UiOutlineDark, 1.5f);
+            comboRt.anchoredPosition = new Vector2(20f, -200f);
+            _hudComboText = MakeText("ComboTxt", comboRt, "x2", 24, DinoPalette.UiTextLight, Vector2.zero, new Vector2(164f, 42f), FontStyles.Bold);
+            AddTextOutline(_hudComboText, DinoPalette.UiOutlineDark, 1.8f);
             _hudComboObj = comboRt.gameObject;
             _hudComboObj.SetActive(false);
 
-            // --- TOP-CENTER: Volcanic Biome Plaque + Fiery Meteor Progress Bar ---
-            var biomePill = MakeStyledPanel("BiomePill", _hudPanel.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(400f, 102f), DinoPalette.UiStoneDark, DinoPalette.UiBronzeBorder, 3.5f);
+            // --- TOP-CENTER: Carved Volcanic Biome Plaque + Fiery Meteor Progress Bar ---
+            var biomePill = MakeSpritePanel("BiomePill", _hudPanel.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(436f, 128f), _sprStonePlaque, DinoPalette.UiStoneDark, true);
             biomePill.pivot = new Vector2(0.5f, 1f);
-            biomePill.anchoredPosition = new Vector2(0f, -20f);
-            _hudBiomeText = MakeText("BiomeTxt", biomePill, "SELVA JURÁSSICA", 23, DinoPalette.AmberBright, new Vector2(0f, 18f), new Vector2(376f, 42f), FontStyles.Bold);
-            AddTextOutline(_hudBiomeText, DinoPalette.UiOutlineDark, 2f);
+            biomePill.anchoredPosition = new Vector2(0f, -14f);
+            _hudBiomeText = MakeText("BiomeTxt", biomePill, "SELVA JURÁSSICA", 23, DinoPalette.AmberBright, new Vector2(0f, 22f), new Vector2(360f, 42f), FontStyles.Bold);
+            AddTextOutline(_hudBiomeText, DinoPalette.UiOutlineDark, 2.2f);
 
-            // Meteor threat / biome progress bar inside bottom of plaque
-            var mTrack = MakeStyledPanel("MeteorTrack", biomePill, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(340f, 22f), DinoPalette.UiDeepNight, DinoPalette.UiBronzeBorder, 1.5f);
+            // Meteor threat / biome progress bar inside lower half of plaque
+            var mTrack = MakeStyledPanel("MeteorTrack", biomePill, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(310f, 24f), DinoPalette.UiDeepNight, DinoPalette.UiBronzeBorder, 2f);
             mTrack.pivot = new Vector2(0.5f, 0f);
-            mTrack.anchoredPosition = new Vector2(0f, 12f);
+            mTrack.anchoredPosition = new Vector2(-10f, 22f);
             var mFillRt = MakeRect("MeteorFill", mTrack, Vector2.zero, new Vector2(0.15f, 1f), new Vector2(3f, 3f), new Vector2(-3f, -3f));
             _meteorProgressFill = mFillRt.gameObject.AddComponent<Image>();
             _meteorProgressFill.sprite = _roundedSprite;
             _meteorProgressFill.type = Image.Type.Sliced;
             _meteorProgressFill.color = DinoPalette.FrenzyFlame;
+            MakeIcon("MeteorBarIco", biomePill, _sprIconMeteor, new Vector2(154f, -30f), new Vector2(46f, 46f));
 
             // Active Power-ups Strip cleanly below biome plaque
             _hudPowerupsText = MakeText("PowerupsStrip", _hudPanel.transform, "", 22, DinoPalette.ShieldCyan, Vector2.zero, new Vector2(540f, 40f), FontStyles.Bold);
-            AddTextOutline(_hudPowerupsText, DinoPalette.UiOutlineDark, 1.5f);
+            AddTextOutline(_hudPowerupsText, DinoPalette.UiOutlineDark, 1.8f);
             var puRt = _hudPowerupsText.GetComponent<RectTransform>();
             puRt.anchorMin = new Vector2(0.5f, 1f); puRt.anchorMax = new Vector2(0.5f, 1f);
-            puRt.anchoredPosition = new Vector2(0f, -148f);
+            puRt.anchoredPosition = new Vector2(0f, -162f);
 
-            // --- TOP-RIGHT: Vertical Utility Buttons (Pause + Sound) ---
-            var pauseBtn = MakeStyledButton("PauseBtn", _hudPanel.transform, "||", DinoPalette.UiStoneDark, DinoPalette.UiBronzeBorder, DinoPalette.UiTextLight, Vector2.zero, new Vector2(88f, 88f), 32, () => _gm.TogglePause());
+            // --- TOP-RIGHT: Real Carved Stone/Bronze Pause Button + Sound Toggle ---
+            var pauseBtn = MakeSpriteButton("PauseBtn", _hudPanel.transform, "", _sprPauseStone, DinoPalette.UiStoneDark, DinoPalette.UiTextLight, Vector2.zero, new Vector2(104f, 104f), 28, () => _gm.TogglePause(), false);
             var pRt = pauseBtn.GetComponent<RectTransform>();
             pRt.anchorMin = new Vector2(1f, 1f); pRt.anchorMax = new Vector2(1f, 1f); pRt.pivot = new Vector2(1f, 1f);
-            pRt.anchoredPosition = new Vector2(-22f, -20f);
+            pRt.anchoredPosition = new Vector2(-18f, -16f);
 
-            var muteBtn = MakeStyledButton("MuteBtn", _hudPanel.transform, "SOM", DinoPalette.UiStoneDark, DinoPalette.UiBronzeBorder, DinoPalette.AmberBright, Vector2.zero, new Vector2(88f, 62f), 18, () =>
+            var muteBtn = MakeSpriteButton("MuteBtn", _hudPanel.transform, "SOM", _sprStonePlaque, DinoPalette.UiStoneDark, DinoPalette.AmberBright, Vector2.zero, new Vector2(104f, 58f), 18, () =>
             {
                 DinoAudioManager.Instance?.ToggleMute();
                 UpdateMuteLabel();
             });
             var mRt = muteBtn.GetComponent<RectTransform>();
             mRt.anchorMin = new Vector2(1f, 1f); mRt.anchorMax = new Vector2(1f, 1f); mRt.pivot = new Vector2(1f, 1f);
-            mRt.anchoredPosition = new Vector2(-22f, -120f);
+            mRt.anchoredPosition = new Vector2(-18f, -126f);
             _muteBtnLabel = muteBtn.GetComponentInChildren<TMP_Text>();
 
-            // --- BOTTOM THUMB ZONE (Android One-Hand Ergonomic Controls: PULAR | FÚRIA! | DESLIZAR) ---
-            // Swipe anywhere on the open 70% play area switches lanes/jumps/rolls; these thumb buttons give instant tactile access
-            _touchBar = MakeRect("TouchControlsBar", _hudPanel.transform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(24f, 26f), new Vector2(-24f, 186f)).gameObject;
+            // --- BOTTOM THUMB ZONE (Exact Match to Portrait HUD Mockup: PULAR Wood | FÚRIA! Gold | DESLIZAR Stone) ---
+            _touchBar = MakeRect("TouchControlsBar", _hudPanel.transform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(22f, 24f), new Vector2(-22f, 212f)).gameObject;
 
-            // Left Tactile Wood Jump Button (supports hold for Ptera glide / variable jump)
-            var jumpBtn = MakeStyledButton("BtnJump", _touchBar.transform, "▲\nPULAR", DinoPalette.UiWood, DinoPalette.UiWoodBorder, DinoPalette.UiTextLight, Vector2.zero, new Vector2(174f, 146f), 26, null);
+            // Left Circular Carved Wood Jump Button
+            var jumpBtn = MakeSpriteButton("BtnJump", _touchBar.transform, "", _sprJumpWood, DinoPalette.UiWood, DinoPalette.UiTextLight, Vector2.zero, new Vector2(180f, 180f), 24, null, false);
             var jRt = jumpBtn.GetComponent<RectTransform>();
             jRt.anchorMin = new Vector2(0f, 0.5f); jRt.anchorMax = new Vector2(0f, 0.5f); jRt.pivot = new Vector2(0f, 0.5f);
             jRt.anchoredPosition = new Vector2(0f, 0f);
-            AddTextOutline(jumpBtn.GetComponentInChildren<TMP_Text>(), DinoPalette.UiOutlineDark, 2f);
+            var jLbl = MakeText("JumpLbl", jRt, "PULAR", 22, DinoPalette.UiTextLight, new Vector2(0f, -54f), new Vector2(140f, 32f), FontStyles.Bold);
+            AddTextOutline(jLbl, DinoPalette.UiOutlineDark, 2.2f);
             AddPointerDownUp(jumpBtn.gameObject, () => _gm.Player.RequestJump(true), () => _gm.Player.ReleaseJumpHold());
 
-            // Center Chunky Glossy Amber-Gold Fury CTA Pill
-            var dashRt = MakeStyledPanel("BtnDash", _touchBar.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(450f, 134f), DinoPalette.UiStoneDark, DinoPalette.UiAmberBorder, 4f);
+            // Center Chunky Glossy Amber-Gold Fury CTA Pill (Nano Banana 3 Gold Button!)
+            var dashRt = MakeSpritePanel("BtnDash", _touchBar.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(468f, 168f), _sprGoldCta, DinoPalette.UiCtaAmber, true);
             dashRt.anchoredPosition = Vector2.zero;
-            var fillRt = MakeRect("FuryFill", dashRt, Vector2.zero, new Vector2(0f, 1f), new Vector2(6f, 6f), new Vector2(-6f, -6f));
+            var fillRt = MakeRect("FuryFill", dashRt, new Vector2(0.06f, 0.14f), new Vector2(0.06f, 0.86f), Vector2.zero, Vector2.zero);
             _furyFillImg = fillRt.gameObject.AddComponent<Image>();
             _furyFillImg.sprite = _roundedSprite;
             _furyFillImg.type = Image.Type.Sliced;
-            _furyFillImg.color = DinoPalette.UiCtaAmber;
-            _furyLabelText = MakeText("FuryLbl", dashRt, "FÚRIA 0%", 34, DinoPalette.UiTextLight, Vector2.zero, new Vector2(420f, 70f), FontStyles.Bold);
-            AddTextOutline(_furyLabelText, DinoPalette.UiOutlineDark, 2.5f);
+            _furyFillImg.color = new Color(1f, 0.92f, 0.45f, 0.35f);
+            _furyLabelText = MakeText("FuryLbl", dashRt, "FÚRIA!", 44, DinoPalette.UiTextLight, Vector2.zero, new Vector2(420f, 76f), FontStyles.Bold);
+            AddTextOutline(_furyLabelText, DinoPalette.UiOutlineDark, 3f);
             _dashBtn = dashRt.gameObject.AddComponent<Button>();
             _dashBtn.onClick.AddListener(() => _gm.Player.RequestDash());
 
-            // Right Tactile Volcanic Stone Slide/Roll Button
-            var rollBtn = MakeStyledButton("BtnRoll", _touchBar.transform, "▼\nDESLIZAR", DinoPalette.UiStoneLight, DinoPalette.UiBronzeBorder, DinoPalette.UiTextLight, Vector2.zero, new Vector2(174f, 146f), 24, () => _gm.Player.RequestRollOrFastFall());
+            // Right Circular Volcanic Stone Slide/Roll Button
+            var rollBtn = MakeSpriteButton("BtnRoll", _touchBar.transform, "", _sprSlideStone, DinoPalette.UiStoneLight, DinoPalette.UiTextLight, Vector2.zero, new Vector2(180f, 180f), 22, () => _gm.Player.RequestRollOrFastFall(), false);
             var rRt = rollBtn.GetComponent<RectTransform>();
             rRt.anchorMin = new Vector2(1f, 0.5f); rRt.anchorMax = new Vector2(1f, 0.5f); rRt.pivot = new Vector2(1f, 0.5f);
             rRt.anchoredPosition = new Vector2(0f, 0f);
-            AddTextOutline(rollBtn.GetComponentInChildren<TMP_Text>(), DinoPalette.UiOutlineDark, 2f);
+            var rLbl = MakeText("RollLbl", rRt, "DESLIZAR", 20, DinoPalette.UiTextLight, new Vector2(0f, -54f), new Vector2(150f, 32f), FontStyles.Bold);
+            AddTextOutline(rLbl, DinoPalette.UiOutlineDark, 2.2f);
         }
 
         // =====================================================================
@@ -572,23 +641,22 @@ namespace DinoDash
                 int idx = i;
                 var spec = DinoPalette.Dinos[i];
                 float yAnchor = 1f - (i + 0.5f) / 5f;
-                var row = MakeStyledPanel($"ShopDinoRow_{spec.Name}", _shopDinosTab.transform, new Vector2(0.5f, yAnchor), new Vector2(0.5f, yAnchor), new Vector2(960f, 210f), DinoPalette.UiWoodDark, DinoPalette.UiBronzeBorder, 3.5f);
+                var row = MakeSpritePanel($"ShopDinoRow_{spec.Name}", _shopDinosTab.transform, new Vector2(0.5f, yAnchor), new Vector2(0.5f, yAnchor), new Vector2(960f, 214f), _sprWoodCard, DinoPalette.UiWoodDark, true);
 
-                // Species Color Portrait Swatch on Left
-                var swatch = MakeStyledPanel("Swatch", row, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(150f, 166f), spec.PrimaryColor, DinoPalette.UiAmberBorder, 3f);
+                // Official Dino Portrait inside Rarity Gold Frame on Left
+                var swatch = MakeSpritePanel("Swatch", row, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(164f, 164f), _sprFrameLegendary, spec.PrimaryColor, true);
                 swatch.pivot = new Vector2(0f, 0.5f);
-                swatch.anchoredPosition = new Vector2(22f, 0f);
-                var swTxt = MakeText("Initial", swatch, spec.Name.ToUpper(), 26, DinoPalette.UiTextLight, Vector2.zero, new Vector2(140f, 44f), FontStyles.Bold);
-                AddTextOutline(swTxt, DinoPalette.UiOutlineDark, 2.5f);
+                swatch.anchoredPosition = new Vector2(26f, 0f);
+                MakeIcon("DinoPortrait", swatch, _sprDinoPortraits[i], Vector2.zero, new Vector2(128f, 128f));
 
                 // Dino Name + Perk + Stars
-                var nm = MakeText("DinoName", row, $"{spec.Name.ToUpper()} • {spec.Role}", 28, DinoPalette.UiCtaAmberGlow, new Vector2(-20f, 52f), new Vector2(540f, 40f), FontStyles.Bold, TextAlignmentOptions.Left);
+                var nm = MakeText("DinoName", row, $"{spec.Name.ToUpper()} • {spec.Role}", 26, DinoPalette.UiCtaAmberGlow, new Vector2(-10f, 52f), new Vector2(520f, 40f), FontStyles.Bold, TextAlignmentOptions.Left);
                 AddTextOutline(nm, DinoPalette.UiOutlineDark, 2f);
-                MakeText("DinoPerk", row, spec.Perk, 20, DinoPalette.UiTextLight, new Vector2(-20f, 8f), new Vector2(540f, 32f), FontStyles.Normal, TextAlignmentOptions.Left);
-                _shopDinoStars[i] = MakeText("DinoStars", row, "★☆☆☆☆  Nv 1", 22, DinoPalette.RarityLegendary, new Vector2(-20f, -44f), new Vector2(360f, 36f), FontStyles.Bold, TextAlignmentOptions.Left);
+                MakeText("DinoPerk", row, spec.Perk, 19, DinoPalette.UiTextLight, new Vector2(-10f, 8f), new Vector2(520f, 32f), FontStyles.Normal, TextAlignmentOptions.Left);
+                _shopDinoStars[i] = MakeText("DinoStars", row, "★☆☆☆☆  Nv 1", 22, DinoPalette.RarityLegendary, new Vector2(-10f, -44f), new Vector2(360f, 36f), FontStyles.Bold, TextAlignmentOptions.Left);
 
-                // Action Button on Right (EQUIPADO / EQUIPAR / DESBLOQUEAR)
-                var actBtn = MakeStyledButton("ActionBtn", row, "EQUIPAR", DinoPalette.UiWood, DinoPalette.UiAmberBorder, DinoPalette.UiTextLight, new Vector2(315f, -14f), new Vector2(280f, 78f), 22, () =>
+                // Action Button on Right (Nano Banana 3 Gold / Wood CTA)
+                var actBtn = MakeSpriteButton("ActionBtn", row, "EQUIPAR", _sprGoldCta, DinoPalette.UiWood, DinoPalette.UiTextLight, new Vector2(315f, -14f), new Vector2(280f, 84f), 22, () =>
                 {
                     if (DinoSaveSystem.IsDinoUnlocked(idx))
                     {
@@ -654,8 +722,8 @@ namespace DinoDash
             });
             _shopOffersTab.SetActive(false);
 
-            // Bottom Footer: OFERTA DO DIA button + Countdown
-            var footerBtn = MakeStyledButton("ShopFooterOffer", frame, "OFERTA DO DIA", DinoPalette.UiCtaAmber, DinoPalette.UiAmberBorder, DinoPalette.UiTextDark, Vector2.zero, new Vector2(760f, 88f), 34, () => SelectShopTab(2));
+            // Bottom Footer: OFERTA DO DIA button + Countdown (Nano Banana 3 Gold CTA)
+            var footerBtn = MakeSpriteButton("ShopFooterOffer", frame, "OFERTA DO DIA", _sprGoldCta, DinoPalette.UiCtaAmber, DinoPalette.UiTextLight, Vector2.zero, new Vector2(780f, 98f), 36, () => SelectShopTab(2));
             var fRt = footerBtn.GetComponent<RectTransform>();
             fRt.anchorMin = new Vector2(0.5f, 0f); fRt.anchorMax = new Vector2(0.5f, 0f); fRt.pivot = new Vector2(0.5f, 0f);
             fRt.anchoredPosition = new Vector2(0f, 64f);
@@ -695,36 +763,37 @@ namespace DinoDash
             countPill.pivot = new Vector2(1f, 0.5f); countPill.anchoredPosition = Vector2.zero;
             _achCountBadge = MakeText("CountTxt", countPill, "0 / 4", 26, DinoPalette.AmberBright, Vector2.zero, new Vector2(160f, 44f), FontStyles.Bold);
 
-            // Overall Progress Bar Card (PROGRESSO GERAL)
-            var overallCard = MakeStyledPanel("OverallCard", frame, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(960f, 134f), DinoPalette.UiWoodDark, DinoPalette.UiBronzeBorder, 3.5f);
+            // Overall Progress Bar Card (PROGRESSO GERAL with Trophy + Meteor Icons)
+            var overallCard = MakeSpritePanel("OverallCard", frame, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(960f, 146f), _sprWoodCard, DinoPalette.UiWoodDark, true);
             overallCard.pivot = new Vector2(0.5f, 1f);
-            overallCard.anchoredPosition = new Vector2(0f, -142f);
+            overallCard.anchoredPosition = new Vector2(0f, -138f);
 
-            MakeText("OvLbl", overallCard, "★  PROGRESSO GERAL", 26, DinoPalette.UiTextLight, new Vector2(-140f, 34f), new Vector2(600f, 38f), FontStyles.Bold, TextAlignmentOptions.Left);
-            _achOverallPctText = MakeText("OvPct", overallCard, "0%", 34, DinoPalette.UiCtaAmberGlow, new Vector2(360f, 0f), new Vector2(160f, 54f), FontStyles.Bold, TextAlignmentOptions.Right);
+            MakeIcon("OvTrophy", overallCard, _sprIconTrophy, new Vector2(-406f, 0f), new Vector2(88f, 88f));
+            MakeText("OvLbl", overallCard, "PROGRESSO GERAL", 26, DinoPalette.UiTextLight, new Vector2(-70f, 32f), new Vector2(540f, 38f), FontStyles.Bold, TextAlignmentOptions.Left);
+            _achOverallPctText = MakeText("OvPct", overallCard, "0%", 34, DinoPalette.UiCtaAmberGlow, new Vector2(368f, 0f), new Vector2(150f, 54f), FontStyles.Bold, TextAlignmentOptions.Right);
             AddTextOutline(_achOverallPctText, DinoPalette.UiOutlineDark, 2f);
 
-            var ovTrack = MakeStyledPanel("OvTrack", overallCard, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(720f, 30f), DinoPalette.UiDeepNight, DinoPalette.UiBronzeBorder, 2f);
+            var ovTrack = MakeStyledPanel("OvTrack", overallCard, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(600f, 30f), DinoPalette.UiDeepNight, DinoPalette.UiBronzeBorder, 2f);
             ovTrack.pivot = new Vector2(0f, 0f);
-            ovTrack.anchoredPosition = new Vector2(42f, 24f);
+            ovTrack.anchoredPosition = new Vector2(138f, 28f);
             var ovFillRt = MakeRect("OvFill", ovTrack, Vector2.zero, new Vector2(0.05f, 1f), new Vector2(3f, 3f), new Vector2(-3f, -3f));
             _achOverallFill = ovFillRt.gameObject.AddComponent<Image>();
             _achOverallFill.sprite = _roundedSprite;
             _achOverallFill.type = Image.Type.Sliced;
             _achOverallFill.color = DinoPalette.UiCtaAmber;
+            MakeIcon("OvMeteor", overallCard, _sprIconMeteor, new Vector2(280f, -18f), new Vector2(52f, 52f));
 
-            // 4 Achievement Rows (matching reference)
+            // 4 Achievement Rows (Nano Banana 3 Wood Cards + Real Icons)
+            Sprite[] achIcons = { _sprIconCoin, _sprIconAmber, _sprIconMeteor, _sprIconEgg };
             var listArea = MakeRect("AchListArea", frame, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(24f, 168f), new Vector2(-24f, -298f));
             for (int i = 0; i < 4; i++)
             {
                 int idx = i;
                 float yAnchor = 1f - (i + 0.5f) / 4f;
-                var row = MakeStyledPanel($"AchRow_{i}", listArea, new Vector2(0.5f, yAnchor), new Vector2(0.5f, yAnchor), new Vector2(960f, 230f), DinoPalette.UiWoodDark, DinoPalette.UiBronzeBorder, 3.5f);
+                var row = MakeSpritePanel($"AchRow_{i}", listArea, new Vector2(0.5f, yAnchor), new Vector2(0.5f, yAnchor), new Vector2(960f, 232f), _sprWoodCard, DinoPalette.UiWoodDark, true);
 
-                // Left Medal Emblem
-                var medal = MakeStyledPanel("Medal", row, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(124f, 124f), DinoPalette.UiCtaAmber, DinoPalette.UiAmberBorder, 3f);
-                medal.pivot = new Vector2(0f, 0.5f); medal.anchoredPosition = new Vector2(24f, 0f);
-                var mTxt = MakeText("Icon", medal, i == 0 ? "★" : i == 1 ? "◆" : i == 2 ? "⚡" : "▲", 46, DinoPalette.UiTextDark, Vector2.zero, new Vector2(100f, 80f), FontStyles.Bold);
+                // Left Real 3D Icon Emblem
+                MakeIcon($"AchIcon_{i}", row, achIcons[i], new Vector2(-384f, 0f), new Vector2(124f, 124f));
 
                 // Center Title + Description + Orange Progress Bar
                 var tTxt = MakeText("Title", row, DinoSaveSystem.AchievementTitles[i], 28, DinoPalette.UiTextLight, new Vector2(-30f, 58f), new Vector2(540f, 40f), FontStyles.Bold, TextAlignmentOptions.Left);
@@ -756,8 +825,8 @@ namespace DinoDash
                 _achRowClaimLabels[i] = claimBtn.GetComponentInChildren<TMP_Text>();
             }
 
-            // Bottom Footer: RESGATAR TUDO
-            var claimAllBtn = MakeStyledButton("ClaimAllAchBtn", frame, "RESGATAR TUDO", DinoPalette.UiCtaAmber, DinoPalette.UiAmberBorder, DinoPalette.UiTextDark, Vector2.zero, new Vector2(780f, 96f), 34, () =>
+            // Bottom Footer: RESGATAR TUDO (Nano Banana 3 Gold CTA)
+            var claimAllBtn = MakeSpriteButton("ClaimAllAchBtn", frame, "RESGATAR TUDO", _sprGoldCta, DinoPalette.UiCtaAmber, DinoPalette.UiTextLight, Vector2.zero, new Vector2(780f, 102f), 36, () =>
             {
                 int n = DinoSaveSystem.ClaimAllAchievements();
                 if (n > 0)
@@ -819,11 +888,12 @@ namespace DinoDash
                 _colTabBgs[f] = fBtn.GetComponent<Image>();
             }
 
-            // 2x3 Rarity Cards Grid (Lendário Ouro / Raro Prata / Comum Bronze)
+            // 2x3 Rarity Cards Grid (Nano Banana 3 Gold / Silver / Bronze Frames + Real 3D Icons!)
             var gridArea = MakeRect("ColGrid", frame, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(24f, 186f), new Vector2(-24f, -222f));
             string[] rarityLabels = { "COMUM", "RARO", "LENDÁRIO" };
             Color[] rarityColors = { DinoPalette.RarityCommon, DinoPalette.RarityRare, DinoPalette.RarityLegendary };
-            string[] itemGlyphs = { "★", "◆", "●", "☄", "♣", "⚡" };
+            Sprite[] rarityFrames = { _sprFrameCommon, _sprFrameRare, _sprFrameLegendary };
+            Sprite[] itemIcons = { _sprIconCoin, _sprIconAmber, _sprIconEgg, _sprIconMeteor, _sprIconLeaf, _sprIconMagnet };
 
             for (int i = 0; i < 6; i++)
             {
@@ -835,31 +905,29 @@ namespace DinoDash
                 float xAnchor = col == 0 ? 0.255f : 0.745f;
                 float yAnchor = row == 0 ? 0.83f : row == 1 ? 0.50f : 0.17f;
 
-                var card = MakeStyledPanel($"ColCard_{i}", gridArea, new Vector2(xAnchor, yAnchor), new Vector2(xAnchor, yAnchor), new Vector2(464f, 340f), DinoPalette.UiWoodDark, rarCol, 5f);
+                var card = MakeSpritePanel($"ColCard_{i}", gridArea, new Vector2(xAnchor, yAnchor), new Vector2(xAnchor, yAnchor), new Vector2(464f, 348f), rarityFrames[rar], DinoPalette.UiWoodDark, true);
                 _colCards[i] = card.gameObject;
 
                 // Top-Right Counter
-                _colCardCounts[i] = MakeText("Count", card, $"0 / {DinoSaveSystem.CollectionTargets[i]}", 22, DinoPalette.UiTextLight, new Vector2(115f, 134f), new Vector2(190f, 34f), FontStyles.Bold, TextAlignmentOptions.Right);
+                _colCardCounts[i] = MakeText("Count", card, $"0 / {DinoSaveSystem.CollectionTargets[i]}", 22, DinoPalette.UiTextLight, new Vector2(110f, 128f), new Vector2(190f, 34f), FontStyles.Bold, TextAlignmentOptions.Right);
+                AddTextOutline(_colCardCounts[i], DinoPalette.UiOutlineDark, 1.8f);
 
-                // Center Emblem Circle
-                var emblem = MakeStyledPanel("Emblem", card, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(150f, 150f), new Color(rarCol.r, rarCol.g, rarCol.b, 0.25f), rarCol, 3.5f);
-                emblem.anchoredPosition = new Vector2(0f, 24f);
-                var gTxt = MakeText("Glyph", emblem, itemGlyphs[i], 64, rarCol, Vector2.zero, new Vector2(130f, 110f), FontStyles.Bold);
-                AddTextOutline(gTxt, DinoPalette.UiOutlineDark, 2.5f);
+                // Center Real 3D Cartoon Icon
+                MakeIcon($"ColIcon_{i}", card, itemIcons[i], new Vector2(0f, 24f), new Vector2(168f, 168f));
 
                 // Item Name
-                var nTxt = MakeText("Name", card, DinoSaveSystem.CollectionNames[i], 24, DinoPalette.UiTextLight, new Vector2(0f, -84f), new Vector2(430f, 38f), FontStyles.Bold);
+                var nTxt = MakeText("Name", card, DinoSaveSystem.CollectionNames[i], 23, DinoPalette.UiTextLight, new Vector2(0f, -84f), new Vector2(410f, 38f), FontStyles.Bold);
                 AddTextOutline(nTxt, DinoPalette.UiOutlineDark, 2f);
 
                 // Bottom Rarity Tag Banner
-                var tag = MakeStyledPanel("RarityTag", card, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(260f, 44f), rarCol, DinoPalette.UiOutlineDark, 2f);
+                var tag = MakeStyledPanel("RarityTag", card, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(246f, 42f), rarCol, DinoPalette.UiOutlineDark, 2f);
                 tag.pivot = new Vector2(0.5f, 0f);
-                tag.anchoredPosition = new Vector2(0f, 14f);
-                MakeText("TagTxt", tag, rarityLabels[rar], 22, DinoPalette.UiTextDark, Vector2.zero, new Vector2(240f, 36f), FontStyles.Bold);
+                tag.anchoredPosition = new Vector2(0f, 20f);
+                MakeText("TagTxt", tag, rarityLabels[rar], 21, DinoPalette.UiTextDark, Vector2.zero, new Vector2(230f, 34f), FontStyles.Bold);
             }
 
             // Bottom Footer: VER RECOMPENSAS + Rarity Legend
-            var rewBtn = MakeStyledButton("ColRewardsBtn", frame, "VER RECOMPENSAS", DinoPalette.UiWood, DinoPalette.UiAmberBorder, DinoPalette.UiTextLight, Vector2.zero, new Vector2(760f, 84f), 30, () =>
+            var rewBtn = MakeSpriteButton("ColRewardsBtn", frame, "VER RECOMPENSAS", _sprWoodCard, DinoPalette.UiWood, DinoPalette.UiTextLight, Vector2.zero, new Vector2(760f, 88f), 30, () =>
             {
                 OpenCollection(false);
                 OpenAchievements(true);
@@ -1233,8 +1301,8 @@ namespace DinoDash
 
         public void RefreshTitleStats()
         {
-            if (_menuBestText != null) _menuBestText.text = $"★ RECORDE: {DinoSaveSystem.BestScore:N0}";
-            if (_menuAmberText != null) _menuAmberText.text = $"◆ {DinoSaveSystem.TotalAmber:N0} ÂMBAR";
+            if (_menuBestText != null) _menuBestText.text = $"{DinoSaveSystem.BestScore:N0}";
+            if (_menuAmberText != null) _menuAmberText.text = $"{DinoSaveSystem.TotalAmber:N0}";
             if (_menuDnaText != null) _menuDnaText.text = $"DNA: {DinoSaveSystem.TotalDna}  •  FÓSSEIS: {DinoSaveSystem.TotalFossils}  •  DIÁRIO: {DinoSaveSystem.DailyBestScore:N0}";
             if (_menuEggsBadge != null) _menuEggsBadge.text = $"INCUBADORA ({DinoSaveSystem.EggsInIncubator})";
 
@@ -1242,16 +1310,23 @@ namespace DinoDash
             for (int i = 0; i < _dinoCardBgs.Length; i++)
             {
                 bool isSel = i == sel;
+                bool unl = DinoSaveSystem.IsDinoUnlocked(i);
                 if (_dinoCardBgs[i] != null)
-                    _dinoCardBgs[i].color = isSel ? DinoPalette.UiCardSelected : DinoPalette.UiCard;
-                if (_dinoCardBorders[i] != null)
-                    _dinoCardBorders[i].effectColor = isSel ? DinoPalette.UiAmberBorder : DinoPalette.UiBronzeBorder;
+                {
+                    if (_sprFrameLegendary != null)
+                    {
+                        _dinoCardBgs[i].sprite = isSel ? _sprFrameLegendary : unl ? _sprFrameRare : _sprFrameCommon;
+                        _dinoCardBgs[i].color = Color.white;
+                    }
+                    else
+                    {
+                        _dinoCardBgs[i].color = isSel ? DinoPalette.UiCardSelected : DinoPalette.UiCard;
+                    }
+                }
                 if (_dinoCostLabels[i] != null)
                 {
-                    bool unl = DinoSaveSystem.IsDinoUnlocked(i);
                     _dinoCostLabels[i].text = isSel && unl ? "SELECIONADO"
                         : unl ? "LIVRE"
-                        : DinoSaveSystem.DinoDnaCosts[i] > 0 ? $"{DinoSaveSystem.DinoAmberCosts[i]} ◆\n{DinoSaveSystem.DinoDnaCosts[i]} DNA"
                         : $"{DinoSaveSystem.DinoAmberCosts[i]} ◆";
                     _dinoCostLabels[i].color = isSel && unl ? DinoPalette.AmberBright : unl ? DinoPalette.EmeraldRex : DinoPalette.AmberGold;
                 }
@@ -1570,6 +1645,68 @@ namespace DinoDash
             slider.value = initialVal;
             slider.onValueChanged.AddListener(onChanged);
             return slider;
+        }
+
+        private RectTransform MakeSpritePanel(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax, Vector2 size, Sprite sprite, Color fallbackColor, bool sliced = true)
+        {
+            var go = new GameObject(name);
+            var rt = go.AddComponent<RectTransform>();
+            rt.SetParent(parent, false);
+            rt.anchorMin = anchorMin;
+            rt.anchorMax = anchorMax;
+            rt.sizeDelta = size;
+            var img = go.AddComponent<Image>();
+            if (sprite != null)
+            {
+                img.sprite = sprite;
+                img.type = sliced ? Image.Type.Sliced : Image.Type.Simple;
+                img.preserveAspect = !sliced;
+                img.color = Color.white;
+            }
+            else
+            {
+                img.sprite = _roundedSprite;
+                img.type = Image.Type.Sliced;
+                img.color = fallbackColor;
+            }
+            return rt;
+        }
+
+        private Button MakeSpriteButton(string name, Transform parent, string label, Sprite sprite, Color fallbackColor, Color txtColor, Vector2 pos, Vector2 size, float fontSize, UnityEngine.Events.UnityAction onClick, bool sliced = true)
+        {
+            var rt = MakeSpritePanel(name, parent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), size, sprite, fallbackColor, sliced);
+            rt.anchoredPosition = pos;
+            var btn = rt.gameObject.AddComponent<Button>();
+            var colors = btn.colors;
+            colors.normalColor = Color.white;
+            colors.highlightedColor = new Color(1.08f, 1.08f, 1.08f, 1f);
+            colors.pressedColor = new Color(0.86f, 0.86f, 0.86f, 1f);
+            colors.disabledColor = new Color(0.65f, 0.65f, 0.65f, 0.85f);
+            btn.colors = colors;
+            if (onClick != null) btn.onClick.AddListener(onClick);
+            if (!string.IsNullOrEmpty(label))
+            {
+                var lbl = MakeText("Label", rt, label, fontSize, txtColor, Vector2.zero, size - new Vector2(22f, 10f), FontStyles.Bold);
+                AddTextOutline(lbl, DinoPalette.UiOutlineDark, 2f);
+            }
+            return btn;
+        }
+
+        private Image MakeIcon(string name, Transform parent, Sprite sprite, Vector2 pos, Vector2 size)
+        {
+            var go = new GameObject(name);
+            var rt = go.AddComponent<RectTransform>();
+            rt.SetParent(parent, false);
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+            var img = go.AddComponent<Image>();
+            img.sprite = sprite;
+            img.preserveAspect = true;
+            img.color = sprite != null ? Color.white : new Color(1f, 1f, 1f, 0f);
+            img.raycastTarget = false;
+            return img;
         }
 
         private static void AddPointerDownUp(GameObject go, System.Action onDown, System.Action onUp)
