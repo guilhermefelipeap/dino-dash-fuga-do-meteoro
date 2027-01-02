@@ -177,9 +177,7 @@ namespace DinoDash.Editor
                 }
             }
 
-            // Glowing Molten Lava Sea far below the bridge (Y = -3.4f)! Use free URP StylisedLava ShaderGraph if valid, else fallback to Voronoi valleyMat
-            var stylisedLavaMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/ThirdParty/StylisedLava/Materials/Lava.mat");
-            bool useStylisedLava = stylisedLavaMat != null && stylisedLavaMat.shader != null && stylisedLavaMat.shader.name != "Hidden/InternalErrorShader";
+            // Glowing Molten Lava Sea far below the bridge (Y = -3.4f) using our original Voronoi basalt+magma material!
             var valleyGo = GameObject.CreatePrimitive(PrimitiveType.Cube);
             valleyGo.name = "MoltenLavaSea";
             Object.DestroyImmediate(valleyGo.GetComponent<Collider>());
@@ -187,7 +185,7 @@ namespace DinoDash.Editor
             valleyGo.transform.position = new Vector3(0f, -3.9f, 65f);
             valleyGo.transform.localScale = new Vector3(190f, 1.0f, 190f);
             var valleyRend = valleyGo.GetComponent<Renderer>();
-            valleyRend.sharedMaterial = useStylisedLava ? stylisedLavaMat : valleyMat;
+            valleyRend.sharedMaterial = valleyMat;
             worldMgr.ValleyFloorRenderer = valleyRend;
 
             var softTex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/tex_particle_soft.png");
@@ -325,50 +323,28 @@ namespace DinoDash.Editor
             visualPivot.SetParent(playerGo.transform, false);
             playerCtrl.VisualPivot = visualPivot;
 
+            // ALL ORIGINAL HUNYUAN 3D MODELS + ORIGINAL PBR TEXTURES — now with real skeletal Idle/Run/Jump Animators!
             ConfigureRiggedDinoImport("Assets/Art/Models/Rexy.fbx");
             var rexyModel = SpawnPlayerModel("Assets/Art/Models/Rexy.fbx", visualPivot, "Model_Rexy", Vector3.one, new Vector3(0f, 180f, 0f), "Rexy", litShader);
             SetupDinoAnimator(rexyModel, "Assets/Art/Models/Rexy.fbx", "Rexy_Animator");
             ApplyHunyuanPBR(rexyModel, "Rexy", litShader);
 
-            // Use CC0 Quaternius Rigged & Professionally Animated Velociraptor & Triceratops (Idle/Run/Jump skeletal clips!)
-            string quatVeloPath = "Assets/ThirdParty/QuaterniusDinosaurs/Quat_Velociraptor.fbx";
-            string quatTrikePath = "Assets/ThirdParty/QuaterniusDinosaurs/Quat_Triceratops.fbx";
-            bool hasQuatVelo = AssetDatabase.LoadAssetAtPath<GameObject>(quatVeloPath) != null;
-            bool hasQuatTrike = AssetDatabase.LoadAssetAtPath<GameObject>(quatTrikePath) != null;
+            ConfigureRiggedDinoImport("Assets/Art/Models/Velo.fbx");
+            var veloModel = SpawnPlayerModel("Assets/Art/Models/Velo.fbx", visualPivot, "Model_Velo", Vector3.one, new Vector3(0f, 180f, 0f), "Velo", litShader);
+            SetupDinoAnimator(veloModel, "Assets/Art/Models/Velo.fbx", "Veloci_Animator");
+            ApplyHunyuanPBR(veloModel, "Velo", litShader);
 
-            GameObject veloModel;
-            if (hasQuatVelo)
-            {
-                ConfigureRiggedDinoImport(quatVeloPath);
-                veloModel = SpawnPlayerModel(quatVeloPath, visualPivot, "Model_Velo", Vector3.one, Vector3.zero, null, litShader);
-                SetupDinoAnimator(veloModel, quatVeloPath, "Veloci_Animator");
-                var texVelo = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/tex_velo_feathers.png");
-                var matVelo = EnsureMaterial("Assets/Art/Materials/Mat_Quat_Veloci.mat", litShader, DinoPalette.Hex("#58D5F5"), texVelo, Vector2.one);
-                matVelo.SetFloat("_Smoothness", 0.20f);
-                foreach (var r in veloModel.GetComponentsInChildren<Renderer>(true)) r.sharedMaterial = matVelo;
-            }
-            else
-            {
-                veloModel = SpawnPlayerModel("Assets/Art/Models/Velo.fbx", visualPivot, "Model_Velo", Vector3.one, new Vector3(0f, 180f, 0f), "Velo", litShader);
-            }
+            ConfigureRiggedDinoImport("Assets/Art/Models/Trike.fbx");
+            var trikeModel = SpawnPlayerModel("Assets/Art/Models/Trike.fbx", visualPivot, "Model_Trike", Vector3.one, new Vector3(0f, 180f, 0f), "Trike", litShader);
+            SetupDinoAnimator(trikeModel, "Assets/Art/Models/Trike.fbx", "Trike_Animator");
+            ApplyHunyuanPBR(trikeModel, "Trike", litShader);
 
-            GameObject trikeModel;
-            if (hasQuatTrike)
-            {
-                ConfigureRiggedDinoImport(quatTrikePath);
-                trikeModel = SpawnPlayerModel(quatTrikePath, visualPivot, "Model_Trike", Vector3.one, Vector3.zero, null, litShader);
-                SetupDinoAnimator(trikeModel, quatTrikePath, "Trike_Animator");
-                var texTrike = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/tex_trike_hide.png");
-                var matTrike = EnsureMaterial("Assets/Art/Materials/Mat_Quat_Trike.mat", litShader, DinoPalette.Hex("#F59A42"), texTrike, Vector2.one);
-                matTrike.SetFloat("_Smoothness", 0.20f);
-                foreach (var r in trikeModel.GetComponentsInChildren<Renderer>(true)) r.sharedMaterial = matTrike;
-            }
-            else
-            {
-                trikeModel = SpawnPlayerModel("Assets/Art/Models/Trike.fbx", visualPivot, "Model_Trike", Vector3.one, new Vector3(0f, 180f, 0f), "Trike", litShader);
-            }
             var ankyloModel = SpawnPlayerModel("Assets/Art/Models/Ankylo.fbx", visualPivot, "Model_Ankylo", Vector3.one, new Vector3(0f, 90f, 0f), null, litShader);
+
+            ConfigureRiggedDinoImport("Assets/Art/Models/Ptera.fbx");
             var pteraModel = SpawnPlayerModel("Assets/Art/Models/Ptera.fbx", visualPivot, "Model_Ptera", Vector3.one, new Vector3(0f, 180f, 0f), "Ptera", litShader);
+            SetupDinoAnimator(pteraModel, "Assets/Art/Models/Ptera.fbx", "Ptera_Animator");
+            ApplyHunyuanPBR(pteraModel, "Ptera", litShader);
             var texAnkylo = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/tex_ankylo_armor.png");
             if (ankyloModel != null && texAnkylo != null)
             {
