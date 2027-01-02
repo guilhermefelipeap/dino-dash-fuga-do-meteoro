@@ -177,7 +177,9 @@ namespace DinoDash.Editor
                 }
             }
 
-            // Glowing Molten Lava Sea far below the bridge (Y = -3.4f)!
+            // Glowing Molten Lava Sea far below the bridge (Y = -3.4f)! Use free URP StylisedLava ShaderGraph if valid, else fallback to Voronoi valleyMat
+            var stylisedLavaMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/ThirdParty/StylisedLava/Materials/Lava.mat");
+            bool useStylisedLava = stylisedLavaMat != null && stylisedLavaMat.shader != null && stylisedLavaMat.shader.name != "Hidden/InternalErrorShader";
             var valleyGo = GameObject.CreatePrimitive(PrimitiveType.Cube);
             valleyGo.name = "MoltenLavaSea";
             Object.DestroyImmediate(valleyGo.GetComponent<Collider>());
@@ -185,7 +187,7 @@ namespace DinoDash.Editor
             valleyGo.transform.position = new Vector3(0f, -3.9f, 65f);
             valleyGo.transform.localScale = new Vector3(190f, 1.0f, 190f);
             var valleyRend = valleyGo.GetComponent<Renderer>();
-            valleyRend.sharedMaterial = valleyMat;
+            valleyRend.sharedMaterial = useStylisedLava ? stylisedLavaMat : valleyMat;
             worldMgr.ValleyFloorRenderer = valleyRend;
 
             var softTex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/tex_particle_soft.png");
@@ -323,12 +325,48 @@ namespace DinoDash.Editor
             visualPivot.SetParent(playerGo.transform, false);
             playerCtrl.VisualPivot = visualPivot;
 
-            ConfigureRexyImport("Assets/Art/Models/Rexy.fbx");
+            ConfigureRiggedDinoImport("Assets/Art/Models/Rexy.fbx");
             var rexyModel = SpawnPlayerModel("Assets/Art/Models/Rexy.fbx", visualPivot, "Model_Rexy", Vector3.one, new Vector3(0f, 180f, 0f), "Rexy", litShader);
-            SetupRexyAnimator(rexyModel, "Assets/Art/Models/Rexy.fbx");
+            SetupDinoAnimator(rexyModel, "Assets/Art/Models/Rexy.fbx", "Rexy_Animator");
             ApplyHunyuanPBR(rexyModel, "Rexy", litShader);
-            var veloModel = SpawnPlayerModel("Assets/Art/Models/Velo.fbx", visualPivot, "Model_Velo", Vector3.one, new Vector3(0f, 180f, 0f), "Velo", litShader);
-            var trikeModel = SpawnPlayerModel("Assets/Art/Models/Trike.fbx", visualPivot, "Model_Trike", Vector3.one, new Vector3(0f, 180f, 0f), "Trike", litShader);
+
+            // Use CC0 Quaternius Rigged & Professionally Animated Velociraptor & Triceratops (Idle/Run/Jump skeletal clips!)
+            string quatVeloPath = "Assets/ThirdParty/QuaterniusDinosaurs/Quat_Velociraptor.fbx";
+            string quatTrikePath = "Assets/ThirdParty/QuaterniusDinosaurs/Quat_Triceratops.fbx";
+            bool hasQuatVelo = AssetDatabase.LoadAssetAtPath<GameObject>(quatVeloPath) != null;
+            bool hasQuatTrike = AssetDatabase.LoadAssetAtPath<GameObject>(quatTrikePath) != null;
+
+            GameObject veloModel;
+            if (hasQuatVelo)
+            {
+                ConfigureRiggedDinoImport(quatVeloPath);
+                veloModel = SpawnPlayerModel(quatVeloPath, visualPivot, "Model_Velo", Vector3.one, Vector3.zero, null, litShader);
+                SetupDinoAnimator(veloModel, quatVeloPath, "Veloci_Animator");
+                var texVelo = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/tex_velo_feathers.png");
+                var matVelo = EnsureMaterial("Assets/Art/Materials/Mat_Quat_Veloci.mat", litShader, DinoPalette.Hex("#58D5F5"), texVelo, Vector2.one);
+                matVelo.SetFloat("_Smoothness", 0.20f);
+                foreach (var r in veloModel.GetComponentsInChildren<Renderer>(true)) r.sharedMaterial = matVelo;
+            }
+            else
+            {
+                veloModel = SpawnPlayerModel("Assets/Art/Models/Velo.fbx", visualPivot, "Model_Velo", Vector3.one, new Vector3(0f, 180f, 0f), "Velo", litShader);
+            }
+
+            GameObject trikeModel;
+            if (hasQuatTrike)
+            {
+                ConfigureRiggedDinoImport(quatTrikePath);
+                trikeModel = SpawnPlayerModel(quatTrikePath, visualPivot, "Model_Trike", Vector3.one, Vector3.zero, null, litShader);
+                SetupDinoAnimator(trikeModel, quatTrikePath, "Trike_Animator");
+                var texTrike = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/tex_trike_hide.png");
+                var matTrike = EnsureMaterial("Assets/Art/Materials/Mat_Quat_Trike.mat", litShader, DinoPalette.Hex("#F59A42"), texTrike, Vector2.one);
+                matTrike.SetFloat("_Smoothness", 0.20f);
+                foreach (var r in trikeModel.GetComponentsInChildren<Renderer>(true)) r.sharedMaterial = matTrike;
+            }
+            else
+            {
+                trikeModel = SpawnPlayerModel("Assets/Art/Models/Trike.fbx", visualPivot, "Model_Trike", Vector3.one, new Vector3(0f, 180f, 0f), "Trike", litShader);
+            }
             var ankyloModel = SpawnPlayerModel("Assets/Art/Models/Ankylo.fbx", visualPivot, "Model_Ankylo", Vector3.one, new Vector3(0f, 90f, 0f), null, litShader);
             var pteraModel = SpawnPlayerModel("Assets/Art/Models/Ptera.fbx", visualPivot, "Model_Ptera", Vector3.one, new Vector3(0f, 180f, 0f), "Ptera", litShader);
             var texAnkylo = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/tex_ankylo_armor.png");
@@ -523,7 +561,7 @@ namespace DinoDash.Editor
             return list;
         }
 
-        private static void ConfigureRexyImport(string fbxPath)
+        private static void ConfigureRiggedDinoImport(string fbxPath)
         {
             var imp = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
             if (imp == null) return;
@@ -534,18 +572,21 @@ namespace DinoDash.Editor
             if (defClips != null && defClips.Length > 0)
             {
                 foreach (var c in defClips)
-                    c.loopTime = !c.name.ToLowerInvariant().Contains("jump");
+                {
+                    string n = c.name.ToLowerInvariant();
+                    c.loopTime = n.Contains("idle") || n.Contains("run") || n.Contains("walk");
+                }
                 imp.clipAnimations = defClips;
                 changed = true;
             }
             if (changed) imp.SaveAndReimport();
         }
 
-        private static void SetupRexyAnimator(GameObject rexyGo, string fbxPath)
+        private static void SetupDinoAnimator(GameObject dinoGo, string fbxPath, string controllerName)
         {
-            if (rexyGo == null) return;
+            if (dinoGo == null) return;
 
-            // Load embedded AnimationClips (Idle, Run, Jump) from Rexy.fbx
+            // Load embedded AnimationClips (Idle, Run, Jump) from rigged FBX
             AnimationClip clipIdle = null, clipRun = null, clipJump = null;
             foreach (var obj in AssetDatabase.LoadAllAssetsAtPath(fbxPath))
             {
@@ -560,9 +601,9 @@ namespace DinoDash.Editor
             if (clipRun == null) return;
 
             if (!AssetDatabase.IsValidFolder("Assets/Art/Animations"))
-                AssetDatabase.CreateFolder("Assets/Art", "Animations");
+                AssetDatabase.CreateFolder("Assets", "Art/Animations");
 
-            string ctrlPath = "Assets/Art/Animations/Rexy_Animator.controller";
+            string ctrlPath = $"Assets/Art/Animations/{controllerName}.controller";
             if (AssetDatabase.LoadAssetAtPath<AnimatorController>(ctrlPath) != null)
                 AssetDatabase.DeleteAsset(ctrlPath);
 
@@ -584,7 +625,6 @@ namespace DinoDash.Editor
             var stJump = sm.AddState("Jump");
             stJump.motion = clipJump != null ? clipJump : clipRun;
 
-            // Idle <-> Run
             var tIdleToRun = stIdle.AddTransition(stRun);
             tIdleToRun.hasExitTime = false; tIdleToRun.duration = 0.12f;
             tIdleToRun.AddCondition(AnimatorConditionMode.If, 0f, "IsRunning");
@@ -593,7 +633,6 @@ namespace DinoDash.Editor
             tRunToIdle.hasExitTime = false; tRunToIdle.duration = 0.18f;
             tRunToIdle.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsRunning");
 
-            // Run <-> Jump
             var tRunToJump = stRun.AddTransition(stJump);
             tRunToJump.hasExitTime = false; tRunToJump.duration = 0.08f;
             tRunToJump.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsGrounded");
@@ -608,8 +647,8 @@ namespace DinoDash.Editor
             tJumpToIdle.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsRunning");
 
             EditorUtility.SetDirty(ctrl);
-            var anim = rexyGo.GetComponentInChildren<Animator>(true);
-            if (anim == null) anim = rexyGo.AddComponent<Animator>();
+            var anim = dinoGo.GetComponentInChildren<Animator>(true);
+            if (anim == null) anim = dinoGo.AddComponent<Animator>();
             anim.runtimeAnimatorController = ctrl;
             anim.applyRootMotion = false;
         }
