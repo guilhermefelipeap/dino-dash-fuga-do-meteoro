@@ -117,6 +117,14 @@ namespace DinoDash
         private static readonly Color VignetteCalmColor = new Color(0.06f, 0.04f, 0.08f, 1f);
         private static readonly Color VignetteHeatColor = new Color(0.36f, 0.06f, 0.02f, 1f);
 
+        // Unity recreates managed state during a script reload without calling Awake again.
+        private void OnEnable()
+        {
+            _shadowMpb ??= new MaterialPropertyBlock();
+            _pawMpb ??= new MaterialPropertyBlock();
+            _ringMpb ??= new MaterialPropertyBlock();
+        }
+
         private void Awake()
         {
             Instance = this;

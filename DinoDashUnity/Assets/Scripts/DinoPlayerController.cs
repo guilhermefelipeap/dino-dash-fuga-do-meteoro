@@ -617,12 +617,17 @@ namespace DinoDash
         {
             if (VisualPivot == null) return;
             float speedFactor = _gm.WorldSpeed / 16f;
-            _runCycle += dt * 15f * speedFactor;
+            // Model order follows DinoPalette. Heavy quadrupeds take longer strides.
+            float cadence = _selectedDinoIndex switch
+            {
+                1 => 18f, 2 => 12f, 3 => 10.5f, 4 => 8f, _ => 15f
+            };
+            _runCycle += dt * cadence * speedFactor;
 
             bool hasRig = _activeAnimator != null && _activeAnimator.runtimeAnimatorController != null;
             if (hasRig)
             {
-                _activeAnimator.SetBool("IsRunning", true);
+                _activeAnimator.SetBool("IsRunning", !IsSliding);
                 _activeAnimator.SetBool("IsGrounded", IsGrounded);
                 _activeAnimator.SetFloat("RunSpeed", Mathf.Clamp(speedFactor * (IsSmashing ? 1.45f : 1.15f), 0.9f, 2.3f));
             }
@@ -662,10 +667,41 @@ namespace DinoDash
                 : IsGliding ? -6f
                 : IsGrounded ? (IsSliding ? 18f : (hasRig ? 0f : Mathf.Sin(_runCycle) * 4.5f) + (IsSmashing ? 6f : 0f))
                 : Mathf.Clamp(-VerticalVelocity * (hasRig ? 0.65f : 1.3f), -16f, 18f);
-            float strideRoll = (!hasRig && IsGrounded) ? Mathf.Cos(_runCycle) * 4.5f : 0f;
-
+            float strideRoll = 0f;
+            float yaw = 0f;
+            if (!hasRig && IsGrounded && !IsSliding && !IsFallingInLava)
+            {
+                float step = Mathf.Sin(_runCycle);
+                float sway = Mathf.Cos(_runCycle);
+                switch (_selectedDinoIndex)
+                {
+                    case 1: // Veloci leans into a short, quick stride.
+                        pitchX = 5f + step * 2f;
+                        strideRoll = sway * 3f;
+                        yaw = step * 2f;
+                        break;
+                    case 2: // Trike carries its horns low.
+                        bobY *= 0.45f;
+                        pitchX = 2f + step * 1.8f;
+                        strideRoll = sway * 2f;
+                        break;
+                    case 3: // Ankylo swings its heavy tail opposite the body roll.
+                        bobY *= 0.32f;
+                        pitchX = step * 1.2f;
+                        strideRoll = sway * 2.5f;
+                        yaw = -sway * 4f;
+                        break;
+                    case 4: // Ptero skims the ground between glides.
+                        bobY = 0.14f + 0.09f * step;
+                        pitchX = sway * 3f;
+                        strideRoll = step * 4f;
+                        break;
+                }
+                if (IsSmashing) pitchX += 6f;
+            }
+            if (IsGliding) strideRoll = Mathf.Sin(_runCycle * 0.5f) * 3f;
             VisualPivot.localPosition = new Vector3(0f, bobY, 0f);
-            VisualPivot.localRotation = Quaternion.Euler(pitchX, 0f, _bankRoll + strideRoll);
+            VisualPivot.localRotation = Quaternion.Euler(pitchX, yaw, _bankRoll + strideRoll);
         }
 
         private void UpdateVisualAccessories()

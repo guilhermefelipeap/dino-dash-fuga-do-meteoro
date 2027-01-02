@@ -316,7 +316,10 @@ namespace DinoDash
                 float px = Player.transform.position.x;
                 float py = Player.transform.position.y;
                 CameraFollowTarget.position = Vector3.Lerp(CameraFollowTarget.position, new Vector3(px * 0.52f, 1.55f + py * 0.48f, 10.5f), dt * 8f);
-                CameraFollow.FollowOffset = Vector3.Lerp(CameraFollow.FollowOffset, new Vector3(px * 0.25f, 3.65f + py * 0.35f, -17.8f), dt * 6f);
+                // Leave space below the feet for the touch controls on short/wide screens.
+                float wide = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.56f, 1.5f, (float)Screen.width / Mathf.Max(1, Screen.height)));
+                var offset = new Vector3(px * 0.25f, 3.65f + py * 0.35f, -19.4f - wide * 2.5f);
+                CameraFollow.FollowOffset = Vector3.Lerp(CameraFollow.FollowOffset, offset, dt * 6f);
 
                 float targetFov = 54f + Mathf.Clamp((WorldSpeed - 15.5f) * 0.55f, 0f, 9f) + (Player.IsSmashing ? 5f : 0f);
                 GameplayCamera.Lens.FieldOfView = Mathf.Lerp(GameplayCamera.Lens.FieldOfView, targetFov, dt * 4f);

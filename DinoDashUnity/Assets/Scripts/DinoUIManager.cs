@@ -1179,6 +1179,8 @@ namespace DinoDash
                 if (_achRowClaimBtns[i] != null && _achRowClaimLabels[i] != null)
                 {
                     _achRowClaimBtns[i].interactable = ready;
+                    _achRowClaimLabels[i].color = ready ? DinoPalette.UiTextDark :
+                        claimed ? DinoPalette.UiTextLight : DinoPalette.AmberGold;
                     var img = _achRowClaimBtns[i].GetComponent<Image>();
                     if (claimed)
                     {
